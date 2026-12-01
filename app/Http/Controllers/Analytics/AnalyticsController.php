@@ -328,7 +328,7 @@ class AnalyticsController extends Controller
             ->selectRaw('mes_raw, mes_nombre, SUM(monto) as total_monto')
             ->groupBy('mes_raw', 'mes_nombre')
             ->orderByDesc('total_monto')
-            ->limit(3)
+            ->limit(5)
             ->get();
 
         // ── 8. Cálculos de Costos y Márgenes ──────────────────

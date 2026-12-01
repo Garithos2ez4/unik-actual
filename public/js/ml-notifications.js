@@ -127,22 +127,39 @@ function answerMlQuestion(questionId, sellerId) {
         });
 }
 
-// Polling: consultar cada 5 minutos
-function pollMlBadge() {
+// Polling: consultar como máximo cada 5 minutos entre navegaciones
+function actualizarBadgeMl(total) {
+    const badge = document.getElementById('mlBadgeCount');
+    if (!badge) return;
+    if (total > 0) {
+        badge.textContent = total;
+        badge.style.display = 'inline-block';
+    } else {
+        badge.style.display = 'none';
+    }
+}
+
+function pollMlBadge(force = false) {
+    const COOLDOWN_MS = 5 * 60 * 1000;
+    const lastCheck = parseInt(localStorage.getItem('lastMlNotifCheckAt') || '0', 10);
+    const cachedTotal = parseInt(localStorage.getItem('lastMlNotifTotal') || '0', 10);
+
+    if (!force && (Date.now() - lastCheck < COOLDOWN_MS)) {
+        actualizarBadgeMl(cachedTotal);
+        return;
+    }
+
     fetch(window.mlNotificationsUrl)
         .then(r => r.json())
         .then(data => {
-            const badge = document.getElementById('mlBadgeCount');
-            if (data.total > 0) {
-                badge.textContent = data.total;
-                badge.style.display = 'inline-block';
-            } else {
-                badge.style.display = 'none';
-            }
+            const total = parseInt(data.total || 0, 10);
+            localStorage.setItem('lastMlNotifCheckAt', String(Date.now()));
+            localStorage.setItem('lastMlNotifTotal', String(total));
+            actualizarBadgeMl(total);
         })
         .catch(() => { });
 }
 
-// Cargar al inicio y repetir cada 5 min
+// Cargar respetando cooldown y repetir cada 5 min
 pollMlBadge();
-setInterval(pollMlBadge, 300000);
+setInterval(() => pollMlBadge(true), 300000);

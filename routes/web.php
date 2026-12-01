@@ -25,8 +25,8 @@ use App\Http\Controllers\Productos\ProductoHerramientaController;
 use App\Http\Controllers\LiquidacionController;
 use App\Http\Controllers\UsuarioController;
 use App\Http\Controllers\IngresoController;
-use App\Http\Controllers\EgresoController;
-use App\Http\Controllers\EgresoMasivoController;
+use App\Http\Controllers\Egreso\EgresoController;
+use App\Http\Controllers\Egreso\EgresoMasivoController;
 use App\Http\Controllers\Plataformas\PlataformaBaseController;
 use App\Http\Controllers\Plataformas\FalabellaController;
 use App\Http\Controllers\Plataformas\RipleyController;
@@ -101,7 +101,7 @@ Route::middleware(['validate.session'])->group(function () {
     Route::get('/dashboard/analitica/falabella', [AnalyticsFallabellaController::class, 'falabella'])->name('dashboard.analitica.falabella');
 
     // Egresos Pendientes
-    Route::get('/dashboard/herramientas/egresos-pendientes', [\App\Http\Controllers\EgresoPendienteController::class, 'index'])->name('egresos.pendientes');
+    Route::get('/dashboard/herramientas/egresos-pendientes', [\App\Http\Controllers\Egreso\EgresoPendienteController::class, 'index'])->name('egresos.pendientes');
 
     // Delivery Flex
     Route::get('/dashboard/logistica/delivery-flex', [DeliveryFlexController::class, 'index'])->name('delivery.flex');

@@ -709,7 +709,7 @@ class MercadoLibreApiService
     {
         try {
             $token = $this->getToken($sellerId);
-            $maxRetries = 3;
+            $maxRetries = 2;
             for ($attempt = 1; $attempt <= $maxRetries; $attempt++) {
                 $response = Http::withToken($token)
                     ->withoutVerifying()
@@ -717,7 +717,7 @@ class MercadoLibreApiService
                     ->get("{$this->baseUrl}/flex/sites/{$siteId}/shipments/{$shipmentId}/assignment/v2");
 
                 if ($response->status() === 429 && $attempt < $maxRetries) {
-                    sleep(2); // Wait 2 seconds before retrying
+                    sleep(3);
                     continue;
                 }
 

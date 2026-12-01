@@ -57,6 +57,8 @@ class MercadoLibreOrderSyncService
                 try {
                     $this->syncSingleOrder($sellerId, $orderPayload);
                     $synced++;
+                    // Pausa breve entre órdenes para evitar 429 (quota limit reached / local_rate_limited) en la API de ML
+                    usleep(180000);
                 } catch (\Throwable $e) {
                     $orderId = $orderPayload['id'] ?? 'unknown';
                     Log::error("ML Sync: Error sincronizando orden {$orderId}: " . $e->getMessage());
@@ -79,83 +81,105 @@ class MercadoLibreOrderSyncService
         $orderId = (string) ($orderPayload['id'] ?? '');
         if (empty($orderId)) return null;
 
-        // Datos del comprador
+        $existingOrder = MercadoLibreOrder::where('ml_order_id', $orderId)->first();
+
+        // Datos del comprador (preservar nombre previo si ML devuelve enmascarado o vacío)
         $buyer     = $orderPayload['buyer'] ?? [];
         $buyerName = trim(($buyer['first_name'] ?? '') . ' ' . ($buyer['last_name'] ?? ''));
+        if (($buyerName === '' || str_contains($buyerName, 'XXXX')) && $existingOrder && !empty($existingOrder->buyer_name) && !str_contains($existingOrder->buyer_name, 'XXXX')) {
+            $buyerName = $existingOrder->buyer_name;
+        }
 
-        // Datos de envío
-        $shippingId    = (string) ($orderPayload['shipping']['id'] ?? '');
-        $logisticType  = '';
-        $logisticLabel = '';
-        $shippingStatus = '';
-        $shippingSubstatus = null;
-        $driverId = null;
-        $shippingMode  = '';
-        $carrierName   = '';
-        $trackingNumber = '';
-        $dateHandled   = null;
-        $dateShipped   = null;
-        $dateDelivered = null;
-        $sellerShippingCost = null;
-        $receiverShippingCost = null;
-        $promotedShippingAmount = null;
+        // Datos de envío (preservar valores previos si falla alguna petición por 429)
+        $shippingId             = (string) ($orderPayload['shipping']['id'] ?? ($existingOrder->shipping_id ?? ''));
+        $logisticType           = $existingOrder->logistic_type ?? '';
+        $logisticLabel          = $existingOrder->logistic_label ?? '';
+        $shippingStatus         = $existingOrder->shipping_status ?? '';
+        $shippingSubstatus      = $existingOrder->shipping_substatus ?? null;
+        $driverId               = $existingOrder->driver_id ?? null;
+        $shippingMode           = $existingOrder->shipping_mode ?? '';
+        $carrierName            = $existingOrder->carrier_name ?? '';
+        $trackingNumber         = $existingOrder->tracking_number ?? '';
+        $dateHandled            = $existingOrder->date_handled ?? null;
+        $dateShipped            = $existingOrder->date_shipped ?? null;
+        $dateDelivered          = $existingOrder->date_delivered ?? null;
+        $sellerShippingCost     = $existingOrder->seller_shipping_cost ?? null;
+        $receiverShippingCost   = $existingOrder->receiver_shipping_cost ?? null;
+        $promotedShippingAmount = $existingOrder->promoted_shipping_amount ?? null;
+
+        $yaCerrado = in_array($shippingStatus, ['delivered', 'cancelled'], true);
 
         if (!empty($shippingId)) {
             try {
                 $shipment      = $this->mlApi->getShipment($sellerId, $shippingId);
-                $logisticType  = $shipment['logistic_type'] ?? '';
+                $logisticType  = $shipment['logistic_type'] ?? $logisticType;
                 $logisticLabel = MercadoLibreApiService::mapLogisticLabel($logisticType);
-                $shippingStatus = $shipment['status'] ?? '';
-                $shippingSubstatus = $shipment['substatus'] ?? '';
-                $shippingMode  = $shipment['mode'] ?? $shipment['shipping_mode'] ?? '';
-                $carrierName   = $shipment['service_id'] ?? $shipment['carrier'] ?? '';
-                $trackingNumber = $shipment['tracking_number'] ?? '';
+                $shippingStatus = $shipment['status'] ?? $shippingStatus;
+                $shippingSubstatus = $shipment['substatus'] ?? $shippingSubstatus;
+                $shippingMode  = $shipment['mode'] ?? $shipment['shipping_mode'] ?? $shippingMode;
+                $carrierName   = $shipment['service_id'] ?? $shipment['carrier'] ?? $carrierName;
+                $trackingNumber = $shipment['tracking_number'] ?? $trackingNumber;
 
-                // Si es un envío Flex (self_service), consultamos el Driver ID
-                if ($logisticType === 'self_service' && !empty($shippingId)) {
+                // Solo consultar Driver ID en envíos Flex activos (o si aún no tiene driver_id guardado)
+                $esCerradoAhora = in_array($shippingStatus, ['delivered', 'cancelled'], true);
+                if ($logisticType === 'self_service' && (!$esCerradoAhora || empty($driverId))) {
                     $assignment = $this->mlApi->getShipmentAssignment($sellerId, $shippingId);
-                    $driverId = $assignment['driver_id'] ?? null;
+                    if (!empty($assignment['driver_id'])) {
+                        $driverId = $assignment['driver_id'];
+                    }
                 }
 
-                // Costos de envío
-                try {
-                    $costs = $this->mlApi->getShipmentCosts($sellerId, $shippingId);
-                    if (isset($costs['senders']) && is_array($costs['senders']) && count($costs['senders']) > 0) {
-                        $sellerShippingCost = $costs['senders'][0]['cost'] ?? null;
-                        $promotedShippingAmount = $costs['senders'][0]['save'] ?? null;
+                // Costos de envío (omitir si ya fue cerrado y ya tiene costos guardados)
+                if (!$yaCerrado || $sellerShippingCost === null) {
+                    try {
+                        $costs = $this->mlApi->getShipmentCosts($sellerId, $shippingId);
+                        if (isset($costs['senders']) && is_array($costs['senders']) && count($costs['senders']) > 0) {
+                            $sellerShippingCost = $costs['senders'][0]['cost'] ?? $sellerShippingCost;
+                            $promotedShippingAmount = $costs['senders'][0]['save'] ?? $promotedShippingAmount;
+                        }
+                        if (isset($costs['receiver'])) {
+                            $receiverShippingCost = $costs['receiver']['cost'] ?? $receiverShippingCost;
+                        }
+                    } catch (\Throwable $e) {
+                        Log::warning("ML: No se pudieron obtener costos de envío {$shippingId}: " . $e->getMessage());
                     }
-                    if (isset($costs['receiver'])) {
-                        $receiverShippingCost = $costs['receiver']['cost'] ?? null;
-                    }
-                } catch (\Throwable $e) {
-                    Log::warning("ML: No se pudieron obtener costos de envío {$shippingId}: " . $e->getMessage());
                 }
 
-                // Añadir el shipment al payload para guardar receiver_address y otros datos
+                // Preservar shipment previo si el nuevo viene con datos enmascarados o vacíos
+                $prevShipment = $existingOrder->payload['shipment'] ?? null;
+                if (!empty($prevShipment) && empty($shipment['receiver_address']['address_line'])) {
+                    $shipment = $prevShipment;
+                }
                 $orderPayload['shipment'] = $shipment;
 
                 $history       = $shipment['status_history'] ?? [];
-                $dateHandled   = $this->parseDate($history['date_handling'] ?? null);
-                $dateShipped   = $this->parseDate($history['date_shipped'] ?? null);
-                $dateDelivered = $this->parseDate($history['date_delivered'] ?? null);
+                $dateHandled   = $this->parseDate($history['date_handling'] ?? null) ?? $dateHandled;
+                $dateShipped   = $this->parseDate($history['date_shipped'] ?? null) ?? $dateShipped;
+                $dateDelivered = $this->parseDate($history['date_delivered'] ?? null) ?? $dateDelivered;
             } catch (\Throwable $e) {
                 Log::warning("ML: No se pudo obtener shipment {$shippingId}: " . $e->getMessage());
+                if (!empty($existingOrder->payload['shipment'])) {
+                    $orderPayload['shipment'] = $existingOrder->payload['shipment'];
+                }
             }
         }
 
-        // Datos de devolución / reclamos
-        $returnStatus = '';
-        $returnReason = '';
-        try {
-            $claimsData = $this->mlApi->getClaims($sellerId, $orderId);
-            $claims     = $claimsData['data'] ?? [];
-            if (!empty($claims)) {
-                $claim        = $claims[0];
-                $returnStatus = $claim['stage'] ?? $claim['status'] ?? '';
-                $returnReason = $claim['reason_id'] ?? '';
+        // Datos de devolución / reclamos (solo consultar si hay mediaciones abiertas, cancelación o reclamo previo)
+        $returnStatus = $existingOrder->return_status ?? '';
+        $returnReason = $existingOrder->return_reason ?? '';
+        $tieneMediacion = !empty($orderPayload['mediations']) || ($orderPayload['status'] ?? '') === 'cancelled' || $returnStatus !== '';
+        if ($tieneMediacion) {
+            try {
+                $claimsData = $this->mlApi->getClaims($sellerId, $orderId);
+                $claims     = $claimsData['data'] ?? [];
+                if (!empty($claims)) {
+                    $claim        = $claims[0];
+                    $returnStatus = $claim['stage'] ?? $claim['status'] ?? $returnStatus;
+                    $returnReason = $claim['reason_id'] ?? $returnReason;
+                }
+            } catch (\Throwable $e) {
+                Log::warning("ML: No se pudieron obtener reclamos para orden {$orderId}: " . $e->getMessage());
             }
-        } catch (\Throwable $e) {
-            Log::warning("ML: No se pudieron obtener reclamos para orden {$orderId}: " . $e->getMessage());
         }
 
         // Si la orden está cancelada, forzar que el envío figure como cancelado

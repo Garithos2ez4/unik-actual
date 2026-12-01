@@ -1,7 +1,8 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Egreso;
 
+use App\Http\Controllers\Controller;
 use App\Services\EgresoProductoServiceInterface;
 use Carbon\Carbon;
 use Illuminate\Http\Request;

@@ -311,7 +311,24 @@ class MercadoLibreController extends Controller
      */
     public function getNotifications()
     {
-        $data = Cache::remember('ml_notifications_data', 180, function () {
+        $cached = Cache::get('ml_notifications_data');
+        if ($cached !== null) {
+            return response()->json($cached);
+        }
+
+        $lock = Cache::lock('ml_notifications_fetch_lock', 30);
+        if (!$lock->get()) {
+            return response()->json([
+                'questions_count' => 0,
+                'claims_count'    => 0,
+                'total'           => 0,
+                'questions'       => [],
+                'claims'          => [],
+            ]);
+        }
+
+        try {
+            $data = Cache::remember('ml_notifications_data', 180, function () {
             $credentials = MercadoLibreCredential::all();
 
             // Liberar la conexión a MySQL inmediatamente antes de llamar a la API de ML
@@ -381,9 +398,12 @@ class MercadoLibreController extends Controller
                 'questions'       => $allQuestions,
                 'claims'          => $allClaims,
             ];
-        });
+            });
 
-        return response()->json($data);
+            return response()->json($data);
+        } finally {
+            $lock->release();
+        }
     }
 
     /**

@@ -1,3 +1,6 @@
+@php
+    $alertasPendientes = collect($alertas ?? [])->filter(fn($a) => strtolower(trim((string) ($a->estado ?? ''))) === 'pendiente');
+@endphp
 <div class="row border shadow rounded-3 pt-2 mb-4">
     <div class="col-md-12 pb-2">
         <div class="accordion accordion-flush" id="accordionAlertas">
@@ -5,8 +8,8 @@
                 <h2 class="accordion-header d-flex" id="flush-headingAlertas">
                     <button class="accordion-button collapsed fs-5 fw-bold flex-grow-1" type="button" data-bs-toggle="collapse" data-bs-target="#flush-collapseAlertas" aria-expanded="false" aria-controls="flush-collapseAlertas">
                         <i class="bi bi-bell-fill text-warning me-2"></i> Alertas de Precios
-                        @if($alertas->count() > 0)
-                        <span class="badge bg-danger ms-2">{{$alertas->count()}}</span>
+                        @if($alertasPendientes->count() > 0)
+                        <span class="badge bg-danger ms-2">{{$alertasPendientes->count()}}</span>
                         @endif
                     </button>
                     <button class="btn btn-primary ms-2 my-2 text-nowrap" style="z-index: 10;" onclick="ejecutarBotPrecios(this)">
@@ -39,7 +42,7 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @forelse($alertas as $alerta)
+                                    @forelse($alertasPendientes as $alerta)
                                     <tr>
                                         <td class="fw-bold">{{$alerta->modelo}}</td>
                                         <td>S/ {{number_format($alerta->mi_precio, 2)}}</td>
@@ -66,7 +69,7 @@
                                     </tr>
                                     @empty
                                     <tr>
-                                        <td colspan="7" class="text-center text-muted py-4">No hay alertas de precio registradas.</td>
+                                        <td colspan="7" class="text-center text-muted py-4">No hay alertas de precio pendientes.</td>
                                     </tr>
                                     @endforelse
                                 </tbody>
