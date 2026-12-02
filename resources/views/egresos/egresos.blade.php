@@ -253,5 +253,5 @@
         </div>
 
     </div>
-    <script src="{{asset('js/egresos.js')}}"></script>
+    <script src="{{asset('js/egresos/egresos.js')}}"></script>
     @endsection
