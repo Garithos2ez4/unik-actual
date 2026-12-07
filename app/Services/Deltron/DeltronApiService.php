@@ -1039,9 +1039,9 @@ class DeltronApiService
         return $this->syncService->getOrFetchPromocionDetalle($promoId, $forceRefresh);
     }
 
-    public function syncInventario(array $deltronItems): array
+    public function syncInventario(array $deltronItems, bool $esCatalogoCompleto = false): array
     {
-        return $this->syncService->syncInventario($deltronItems);
+        return $this->syncService->syncInventario($deltronItems, $esCatalogoCompleto);
     }
 
 

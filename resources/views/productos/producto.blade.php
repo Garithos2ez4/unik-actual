@@ -262,6 +262,18 @@
                                 <label class="form-check-label fs-6 fw-bold" for="mostrarPrecioWeb">Mostrar Precio en Web</label>
                             </div>
                         </div>
+                        <div class="col-6 mt-2 d-flex align-items-center">
+                            <div class="form-check form-switch fs-5">
+                                <input type="hidden" name="solo_venta_online" value="0" class="input-edit" disabled>
+                                <input class="form-check-input input-edit" type="checkbox" name="solo_venta_online" id="solo_venta_online" value="1" {{ optional($producto->DetalleProducto)->solo_venta_online ? 'checked' : '' }} disabled>
+                                <label class="form-check-label fs-6 fw-bold text-primary" for="solo_venta_online">Solo Venta Online (Previo Pago)</label>
+                            </div>
+                        </div>
+                        <div class="col-6 mt-2">
+                            <label class="form-label fw-bold mb-1" for="plazo_entrega_online">Plazo de Entrega Online</label>
+                            <input type="text" name="plazo_entrega_online" id="plazo_entrega_online" maxlength="80" class="form-control input-edit" placeholder="Ej: 24 a 48 hrs hábiles" value="{{ optional($producto->DetalleProducto)->plazo_entrega_online ?? '' }}" disabled>
+                            <small class="text-muted">Opcional (almacén externo / bajo pedido).</small>
+                        </div>
                     </div>
                     <!--  FIN DETALLE PRODUCTO  -->
 

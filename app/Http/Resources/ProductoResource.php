@@ -28,6 +28,8 @@ class ProductoResource extends JsonResource
             'precioDolar' => (float) $this->precioDolar,
             'precioSoles' => $this->when(isset($this->precioSoles), $this->precioSoles),
             'estadoProductoWeb' => $this->estadoProductoWeb,
+            'solo_venta_online' => (bool) ($this->DetalleProducto?->solo_venta_online ?? false),
+            'plazo_entrega_online' => $this->DetalleProducto?->plazo_entrega_online,
             'garantia' => $this->garantia,
             'descripcionProducto' => $this->descripcionProducto,
             'imagenes' => array_values(array_filter([

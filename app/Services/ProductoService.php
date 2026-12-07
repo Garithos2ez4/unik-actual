@@ -319,6 +319,8 @@ class ProductoService implements ProductoServiceInterface
                 [
                     'mostrarPrecioWeb' => true,
                     'precio_pase' => null,
+                    'solo_venta_online' => false,
+                    'plazo_entrega_online' => null,
                     'tipo_variante' => null,
                     'valor_variante' => null,
                     'codigo_color_hex' => null,
@@ -525,6 +527,12 @@ class ProductoService implements ProductoServiceInterface
 
             if ($nuevoEstado && $estadoActual != $nuevoEstado) {
                 $this->productoRepository->update($producto->idProducto, ['estadoProductoWeb' => $nuevoEstado]);
+            }
+
+            // Si el producto ya cuenta con stock físico real en almacén, desactivar Solo Venta Online
+            if ($tieneStockFisico && optional($producto->DetalleProducto)->solo_venta_online) {
+                \App\Models\Catalogo\DetalleProducto::where('idProducto', $producto->idProducto)
+                    ->update(['solo_venta_online' => false]);
             }
         }
     }

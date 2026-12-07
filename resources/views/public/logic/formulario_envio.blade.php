@@ -153,7 +153,6 @@
                         selectSubAgencia.value = '';
                         selectSubAgencia.required = false;
                     } else {
-                        containerSub.style.display = 'block';
                         let html = '<option value="">Seleccione oficina...</option>';
                         data.forEach(sub => {
                             const partes = sub.nombre_oficina.split(' / ');
@@ -161,8 +160,7 @@
                             html += `<option value="${sub.idSubAgencia}">${nombreTerminal} - ${sub.direccion}</option>`;
                         });
                         selectSubAgencia.innerHTML = html;
-                        selectSubAgencia.disabled = false;
-                        selectSubAgencia.required = true;
+                        actualizarModoEntrega();
                     }
                 }
             })
@@ -347,16 +345,16 @@
                                         const containerSub = document.getElementById('container-subagencia');
                                         const selSub = document.getElementById('select-subagencia');
                                         if (subData && subData.length > 0) {
-                                            if (containerSub) containerSub.style.display = 'block';
                                             selSub.innerHTML = '<option value="">Seleccione oficina...</option>';
                                             subData.forEach(s => {
                                                 const partes = s.nombre_oficina.split(' / ');
                                                 const nombreTerminal = partes[partes.length - 1];
                                                 selSub.innerHTML += `<option value="${s.idSubAgencia}">${nombreTerminal} - ${s.direccion}</option>`;
                                             });
-                                            selSub.disabled = false;
-                                            selSub.required = true;
-                                            if (env.idSubAgencia) selSub.value = env.idSubAgencia;
+                                            if (env.idSubAgencia && env.entrega_domicilio != 1) {
+                                                selSub.value = env.idSubAgencia;
+                                            }
+                                            actualizarModoEntrega();
                                         } else {
                                             if (containerSub) containerSub.style.display = 'none';
                                             selSub.innerHTML = '<option value="">Sin oficinas disponibles</option>';
@@ -437,12 +435,27 @@
             if (elPaterno) elPaterno.style.borderColor = '';
         }
 
+        const chkDomicilio = document.getElementById('entrega_domicilio');
+        const esDomicilio = chkDomicilio && chkDomicilio.checked;
+        const inputDir = document.getElementById('input-dir');
         const selectSub = document.getElementById('select-subagencia');
-        if (selectSub && selectSub.required && (!selectSub.value || selectSub.value === '')) {
-            faltantes.push('Oficina / Sucursal');
-            selectSub.style.borderColor = '#ef4444';
-        } else if (selectSub) {
-            selectSub.style.borderColor = '';
+
+        if (esDomicilio) {
+            if (inputDir && !inputDir.value.trim()) {
+                faltantes.push('Dirección Exacta');
+                inputDir.style.borderColor = '#ef4444';
+            } else if (inputDir) {
+                inputDir.style.borderColor = '';
+            }
+            if (selectSub) selectSub.style.borderColor = '';
+        } else {
+            if (inputDir) inputDir.style.borderColor = '';
+            if (selectSub && selectSub.required && (!selectSub.value || selectSub.value === '')) {
+                faltantes.push('Oficina / Sucursal');
+                selectSub.style.borderColor = '#ef4444';
+            } else if (selectSub) {
+                selectSub.style.borderColor = '';
+            }
         }
 
         if (faltantes.length > 0) {
@@ -546,14 +559,54 @@
         btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Enviando...';
     });
 
-    document.getElementById('entrega_domicilio').addEventListener('change', function() {
-        const labelDir = document.getElementById('label-dir');
-        if (this.checked) {
-            labelDir.textContent = 'Dirección Exacta';
+    function actualizarModoEntrega() {
+        const chkDomicilio = document.getElementById('entrega_domicilio');
+        const esDomicilio = chkDomicilio && chkDomicilio.checked;
+        const containerSub = document.getElementById('container-subagencia');
+        const selectSub = document.getElementById('select-subagencia');
+        const containerDom = document.getElementById('container-domicilio');
+        const inputDir = document.getElementById('input-dir');
+        const inputRef = document.getElementById('input-ref');
+
+        if (esDomicilio) {
+            // Entrega a domicilio: ocultar y limpiar oficina/sucursal
+            if (containerSub) containerSub.style.display = 'none';
+            if (selectSub) {
+                selectSub.value = '';
+                selectSub.disabled = true;
+                selectSub.required = false;
+                selectSub.style.borderColor = '';
+            }
+            if (containerDom) containerDom.style.display = 'block';
+            if (inputDir) inputDir.required = true;
         } else {
-            labelDir.textContent = 'Dirección de entrega';
+            // Recojo en agencia: ocultar y limpiar dirección a domicilio
+            if (containerDom) containerDom.style.display = 'none';
+            if (inputDir) {
+                inputDir.value = '';
+                inputDir.required = false;
+                inputDir.style.borderColor = '';
+            }
+            if (inputRef) inputRef.value = '';
+
+            // Mostrar oficina/sucursal solo si hay opciones cargadas para esta agencia y destino
+            const tieneOficinas = selectSub && selectSub.options && selectSub.options.length > 1;
+            if (tieneOficinas) {
+                if (containerSub) containerSub.style.display = 'block';
+                selectSub.disabled = false;
+                selectSub.required = true;
+            } else {
+                if (containerSub) containerSub.style.display = 'none';
+                if (selectSub) {
+                    selectSub.disabled = true;
+                    selectSub.required = false;
+                }
+            }
         }
-    });
+    }
+
+    document.getElementById('entrega_domicilio').addEventListener('change', actualizarModoEntrega);
+    actualizarModoEntrega();
 
     document.getElementById('mismo_numero').addEventListener('change', function() {
         const divReg = document.getElementById('div-numero-registrante');

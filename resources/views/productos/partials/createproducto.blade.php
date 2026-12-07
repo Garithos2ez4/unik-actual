@@ -285,6 +285,18 @@
                             <label class="form-check-label fs-6 fw-bold" for="mostrarPrecioWeb">Mostrar Precio en Web</label>
                         </div>
                     </div>
+                    <div class="col-md-6 col-lg-4 d-flex align-items-center">
+                        <div class="form-check form-switch fs-5 mt-3">
+                            <input type="hidden" name="solo_venta_online" value="0">
+                            <input class="form-check-input" type="checkbox" name="solo_venta_online" id="solo_venta_online" value="1" {{ old('solo_venta_online', isset($deltronData) ? 1 : (optional(optional($productoCopiar)->DetalleProducto)->solo_venta_online ?? 0)) ? 'checked' : '' }}>
+                            <label class="form-check-label fs-6 fw-bold text-primary" for="solo_venta_online">Solo Venta Online (Previo Pago)</label>
+                        </div>
+                    </div>
+                    <div class="col-md-6 col-lg-4 mt-2">
+                        <label class="form-label fw-bold mb-1" for="plazo_entrega_online">Plazo de Entrega Online</label>
+                        <input type="text" name="plazo_entrega_online" id="plazo_entrega_online" maxlength="80" class="form-control" placeholder="Ej: 24 a 48 hrs hábiles" value="{{ old('plazo_entrega_online', optional(optional($productoCopiar)->DetalleProducto)->plazo_entrega_online ?? '') }}">
+                        <small class="text-muted">Opcional para productos de almacén externo.</small>
+                    </div>
                 </div>
             </div>
         </div>

@@ -122,6 +122,13 @@
                                         <i class="bi bi-recycle text-warning me-1"></i>Reciclar IDs sin ingresos (<span id="conteoFantasmasCatalogo">0</span> disp.)
                                     </label>
                                 </div>
+                                <div class="form-check form-switch mb-0 d-flex align-items-center gap-2">
+                                    <input class="form-check-input" type="checkbox" id="checkSoloVentaOnlineCatalogo" checked>
+                                    <label class="form-check-label small fw-semibold text-primary" for="checkSoloVentaOnlineCatalogo" title="Marca los productos importados como Solo Venta Online (Previo Pago / Bajo Pedido)">
+                                        <i class="bi bi-globe me-1"></i>Solo Venta Online
+                                    </label>
+                                    <input type="text" id="inputPlazoEntregaOnlineCatalogo" class="form-control form-control-sm" style="width: 170px;" maxlength="80" placeholder="Plazo (ej. 24-48h)">
+                                </div>
                             </div>
 
                             <!-- Buscador en tiempo real con debounce -->

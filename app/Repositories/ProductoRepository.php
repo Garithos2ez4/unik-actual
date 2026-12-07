@@ -626,8 +626,15 @@ class ProductoRepository implements ProductoRepositoryInterface
                 $sub->select(DB::raw(1))
                     ->from('DetalleProducto as dp')
                     ->whereColumn('dp.idProducto', 'Producto.idProducto')
-                    ->whereNotNull('dp.created_at')
-                    ->where('dp.created_at', '>=', $fechaLimiteCreacion);
+                    ->where(function ($q) use ($fechaLimiteCreacion) {
+                        $q->where(function ($qFecha) use ($fechaLimiteCreacion) {
+                            $qFecha->whereNotNull('dp.created_at')
+                                ->where('dp.created_at', '>=', $fechaLimiteCreacion);
+                        })->orWhere(function ($qOnline) {
+                            $qOnline->where('dp.solo_venta_online', 1)
+                                ->whereNotIn('Producto.estadoProductoWeb', ['AGOTADO', 'DESCONTINUADO']);
+                        });
+                    });
             })
             ->where(function ($q) {
                 $q->whereIn('Producto.estadoProductoWeb', ['AGOTADO', 'DESCONTINUADO'])

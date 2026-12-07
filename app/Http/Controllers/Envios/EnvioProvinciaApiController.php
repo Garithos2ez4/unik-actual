@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Envios;
 
 use App\Http\Controllers\Controller;
+use App\Services\EnvioProvinciaServiceInterface;
 use Illuminate\Http\Request;
 use App\Models\Envios\EnvioProvincia;
 use App\Models\Envios\Provincia;
@@ -11,6 +12,13 @@ use App\Models\Envios\SubAgencia;
 
 class EnvioProvinciaApiController extends Controller
 {
+    protected $envioService;
+
+    public function __construct(EnvioProvinciaServiceInterface $envioService)
+    {
+        $this->envioService = $envioService;
+    }
+
     public function buscarRegistro(Request $request)
     {
         $query = trim($request->get('query'));

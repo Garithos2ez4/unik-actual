@@ -113,13 +113,22 @@ class FormularioPublicoController extends Controller
             'correo.dns'   => 'El dominio del correo no existe o no puede recibir mensajes.'
         ]);
 
-        // Custom validation for idSubAgencia
-        $agencyHasBranches = \App\Models\Envios\SubAgencia::where('idAgencia', $request->idAgencia)
-            ->where('estado', 1)
-            ->exists();
+        $esDomicilio = $request->boolean('entrega_domicilio');
 
-        if ($agencyHasBranches && empty($request->idSubAgencia)) {
-            return back()->withErrors(['idSubAgencia' => 'Esta agencia requiere seleccionar una oficina/sucursal de destino válida.'])->withInput();
+        if ($esDomicilio) {
+            if (trim((string) $request->dir) === '') {
+                return back()->withErrors(['dir' => 'Para entrega a domicilio debes ingresar tu dirección exacta.'])->withInput();
+            }
+        } else {
+            // Custom validation for idSubAgencia (solo cuando es recojo en agencia, nunca junto con domicilio)
+            $agencyHasBranches = \App\Models\Envios\SubAgencia::where('idAgencia', $request->idAgencia)
+                ->where('idDestino', $request->idDestino)
+                ->where('estado', 1)
+                ->exists();
+
+            if ($agencyHasBranches && empty($request->idSubAgencia)) {
+                return back()->withErrors(['idSubAgencia' => 'Esta agencia requiere seleccionar una oficina/sucursal de destino válida.'])->withInput();
+            }
         }
 
         $tipoDoc = (int)$request->idTipoDocumento;
@@ -162,12 +171,13 @@ class FormularioPublicoController extends Controller
         }
 
         // Crear el envío definitivo con fecha correcta (respeta corte de 5pm del momento de creación del link)
+        // Regla excluyente: si es entrega a domicilio, idSubAgencia debe ser null; si es recojo en agencia, dir/ref van vacíos.
         $envio = EnvioProvincia::create([
             'idUser'      => $solicitud->idUser,
             'idCliente'   => $cliente->idCliente,
             'idDestino'   => $request->idDestino,
             'idAgencia'   => $request->idAgencia,
-            'idSubAgencia' => $request->idSubAgencia ?? null,
+            'idSubAgencia' => $esDomicilio ? null : ($request->idSubAgencia ?: null),
             'idPlataforma' => 3, // WhatsApp por defecto
             'fecha_envio'  => resolver_fecha_envio(Carbon::parse($solicitud->created_at)->setTimezone('America/Lima')),
             'pago_destino' => 0
@@ -176,9 +186,9 @@ class FormularioPublicoController extends Controller
         // Guardar dirección y referencia en detalle
         $detalle = EnvioProvinciaDetalle::create([
             'idEnvioProvincia' => $envio->idEnvioProvincia,
-            'entrega_domicilio' => $request->has('entrega_domicilio') ? 1 : 0,
-            'dir'    => $request->dir ?? '',
-            'ref'    => $request->ref ?? '',
+            'entrega_domicilio' => $esDomicilio ? 1 : 0,
+            'dir'    => $esDomicilio ? trim((string) ($request->dir ?? '')) : '',
+            'ref'    => $esDomicilio ? trim((string) ($request->ref ?? '')) : '',
             'origen' => 'FORMULARIO_PUBLICO',
             'telefono_registrante' => $request->telefono_registrante ?? null,
         ]);

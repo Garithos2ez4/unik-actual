@@ -161,17 +161,22 @@
                     <div class="form-check form-switch p-3 rounded" style="background-color: #f8f9fa; border: 1px solid #e2e8f0;">
                         <input class="form-check-input ms-0 me-2" type="checkbox" id="entrega_domicilio" name="entrega_domicilio" value="1" {{ old('entrega_domicilio') ? 'checked' : '' }}>
                         <label class="form-check-label fw-bold text-primary" for="entrega_domicilio">¿Entrega a Domicilio?</label>
+                        <small class="d-block text-muted mt-1">Si activas esta opción, se entregará en tu dirección exacta (no en agencia/sucursal).</small>
                     </div>
                 </div>
 
-                <div class="col-12">
-                    <label class="form-label" id="label-dir">Dirección de entrega</label>
-                    <input type="text" name="dir" class="form-control" placeholder="Ej: Av. Principal 123" maxlength="100" value="{{ old('dir') }}">
-                </div>
+                <div class="col-12" id="container-domicilio" style="{{ old('entrega_domicilio') ? '' : 'display:none;' }}">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label" id="label-dir">Dirección Exacta <span class="required-star">*</span></label>
+                            <input type="text" name="dir" id="input-dir" class="form-control" placeholder="Ej: Av. Principal 123" maxlength="100" value="{{ old('dir') }}" {{ old('entrega_domicilio') ? 'required' : '' }}>
+                        </div>
 
-                <div class="col-12">
-                    <label class="form-label">Referencia</label>
-                    <input type="text" name="ref" class="form-control" placeholder="Ej: Cerca al parque central" maxlength="100" value="{{ old('ref') }}">
+                        <div class="col-12">
+                            <label class="form-label">Referencia</label>
+                            <input type="text" name="ref" id="input-ref" class="form-control" placeholder="Ej: Cerca al parque central" maxlength="100" value="{{ old('ref') }}">
+                        </div>
+                    </div>
                 </div>
             </div>
 

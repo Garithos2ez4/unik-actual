@@ -359,6 +359,13 @@
 
             try {
                 const reciclarFantasmas = document.getElementById('checkReciclarFantasmasCatalogo')?.checked || false;
+                const soloVentaOnline = document.getElementById('checkSoloVentaOnlineCatalogo')?.checked || false;
+                const plazoEntregaOnline = (document.getElementById('inputPlazoEntregaOnlineCatalogo')?.value || '').trim();
+                const chunkPayload = chunkItems.map(it => ({
+                    ...it,
+                    solo_venta_online: soloVentaOnline,
+                    plazo_entrega_online: soloVentaOnline ? plazoEntregaOnline : null
+                }));
                 const res = await fetch('{{ route("compras.deltron.importar.lote") }}', {
                     method: 'POST',
                     headers: {
@@ -366,7 +373,7 @@
                         'Accept': 'application/json',
                         'X-CSRF-TOKEN': '{{ csrf_token() }}'
                     },
-                    body: JSON.stringify({ items: chunkItems, reciclar_fantasmas: reciclarFantasmas })
+                    body: JSON.stringify({ items: chunkPayload, reciclar_fantasmas: reciclarFantasmas })
                 });
 
                 const data = await res.json();

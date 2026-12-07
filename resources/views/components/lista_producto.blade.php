@@ -153,6 +153,11 @@
                                     @endif
                                 </label>
                             </div>
+                            @if(optional($pro->DetalleProducto)->solo_venta_online)
+                            <span class="badge bg-info text-dark mt-1" style="font-size: 0.65rem;" title="{{ optional($pro->DetalleProducto)->plazo_entrega_online ?: 'Solo Venta Online (Previo Pago)' }}">
+                                <i class="bi bi-globe"></i> Solo Online
+                            </span>
+                            @endif
                             @php
                             $seriesNoNuevas = \Illuminate\Support\Facades\DB::table('RegistroProducto as rp')
                             ->join('DetalleComprobante as dc', 'rp.idDetalleComprobante', '=', 'dc.idDetalleComprobante')

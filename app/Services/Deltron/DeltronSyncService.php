@@ -340,11 +340,24 @@ class DeltronSyncService
      * @param array $deltronItems Listado devuelto por /api/inicio-dia o /api/catalogo
      * @return array Resumen de sincronizacion
      */
-    public function syncInventario(array $deltronItems): array
+    public function syncInventario(array $deltronItems, bool $esCatalogoCompleto = false): array
     {
         $updatedCount = 0;
         $detallesActualizados = [];
         $recomendados = [];
+        $idsVistosEnDeltron = [];
+
+        // Precargar productos marcados como Solo Venta Online (Previo Pago) y stock físico por producto
+        $idsSoloOnline = DetalleProducto::where('solo_venta_online', true)
+            ->pluck('idProducto')
+            ->flip()
+            ->all();
+
+        $stockFisicoPorProducto = \Illuminate\Support\Facades\DB::table('Inventario')
+            ->select('idProducto', \Illuminate\Support\Facades\DB::raw('SUM(stock) as total_stock'))
+            ->groupBy('idProducto')
+            ->pluck('total_stock', 'idProducto')
+            ->all();
 
         // Precargar mapas de productos en memoria para busqueda ultra rapida O(1)
         $productosPorParte = [];
@@ -511,6 +524,8 @@ class DeltronSyncService
             }
 
             if ($producto) {
+                $idsVistosEnDeltron[$producto->idProducto] = true;
+
                 // Actualizar timestamp en DetalleProducto
                 DetalleProducto::where('idProducto', $producto->idProducto)->update(['updated_at' => now()]);
 
@@ -527,6 +542,20 @@ class DeltronSyncService
                 $invProveedor->estado = 1;
                 $invProveedor->save();
                 $invProveedor->touch();
+
+                // Regla Solo Venta Online (Previo Pago): sincronizar estado web según stock del proveedor cuando no hay stock físico
+                if (isset($idsSoloOnline[$producto->idProducto])) {
+                    $stockFisico = (int) ($stockFisicoPorProducto[$producto->idProducto] ?? 0);
+                    if ($stockFisico <= 0) {
+                        if ($stock > 0 && in_array($producto->estadoProductoWeb, ['AGOTADO', 'DESCONTINUADO'], true)) {
+                            $producto->estadoProductoWeb = 'DISPONIBLE';
+                            $producto->save();
+                        } elseif ($stock <= 0 && $producto->estadoProductoWeb !== 'DESCONTINUADO' && $producto->estadoProductoWeb !== 'AGOTADO') {
+                            $producto->estadoProductoWeb = 'AGOTADO';
+                            $producto->save();
+                        }
+                    }
+                }
 
                 // Almacenar SKU, Mini Codigo y Precios oficiales de Deltron en la tabla relacional
                 if (!empty($sku)) {
@@ -587,6 +616,31 @@ class DeltronSyncService
                         'precio' => $precio,
                         'precio_promocion' => $precioPromo,
                     ];
+                }
+            }
+        }
+
+        // Si es sincronización de catálogo completo y un producto Solo Venta Online desapareció del catálogo de Deltron,
+        // pasarlo a DESCONTINUADO (si no tiene stock físico en almacén)
+        if ($esCatalogoCompleto && count($deltronItems) > 100 && !empty($idsSoloOnline)) {
+            $idsDesaparecidos = array_diff(array_keys($idsSoloOnline), array_keys($idsVistosEnDeltron));
+            if (!empty($idsDesaparecidos)) {
+                $invDeltronIds = Inventario_Proveedor::where('idProveedor', $this->idProveedor)
+                    ->whereIn('idProducto', $idsDesaparecidos)
+                    ->pluck('idProducto')
+                    ->all();
+
+                foreach ($invDeltronIds as $idProdDesap) {
+                    $stockFisico = (int) ($stockFisicoPorProducto[$idProdDesap] ?? 0);
+                    if ($stockFisico <= 0) {
+                        Inventario_Proveedor::where('idProducto', $idProdDesap)
+                            ->where('idProveedor', $this->idProveedor)
+                            ->update(['stock' => 0]);
+
+                        Producto::where('idProducto', $idProdDesap)
+                            ->where('estadoProductoWeb', '!=', 'DESCONTINUADO')
+                            ->update(['estadoProductoWeb' => 'DESCONTINUADO']);
+                    }
                 }
             }
         }

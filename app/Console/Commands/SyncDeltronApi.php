@@ -59,7 +59,7 @@ class SyncDeltronApi extends Command
             }
 
             $this->info("Procesando y sincronizando con base de datos local por part_number...");
-            $syncResult = $deltronService->syncInventario($items);
+            $syncResult = $deltronService->syncInventario($items, $tipo === 'catalogo');
 
             $updatedCount = $syncResult['count'];
             $detalles = $syncResult['detalles'];

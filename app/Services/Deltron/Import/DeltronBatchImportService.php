@@ -262,10 +262,16 @@ class DeltronBatchImportService
                         $idProducto = $prod->idProducto;
                     }
 
-                    // 2. Crear/Actualizar DetalleProducto
+                    // 2. Crear/Actualizar DetalleProducto (productos creados desde Deltron nacen como Solo Venta Online por defecto)
+                    $esSoloOnline = array_key_exists('solo_venta_online', $itemData)
+                        ? (bool) $itemData['solo_venta_online']
+                        : true;
+                    $plazoOnline = $esSoloOnline ? trim((string) ($itemData['plazo_entrega_online'] ?? '')) : '';
                     $detalleData = [
                         'mostrarPrecioWeb' => true,
                         'precio_pase' => null,
+                        'solo_venta_online' => $esSoloOnline,
+                        'plazo_entrega_online' => $plazoOnline !== '' ? mb_substr($plazoOnline, 0, 80) : null,
                         'tipo_variante' => null,
                         'valor_variante' => null,
                         'codigo_color_hex' => null,

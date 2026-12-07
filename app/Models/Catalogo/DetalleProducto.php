@@ -13,6 +13,8 @@ class DetalleProducto extends Model
         'idProducto',
         'mostrarPrecioWeb',
         'precio_pase',
+        'solo_venta_online',
+        'plazo_entrega_online',
         // Atributos descriptivos de variante (solo para ficha/selector web)
         'tipo_variante',     // Ej: COLOR, CAPACIDAD
         'valor_variante',    // Ej: Negro / Gris, Rosa, Blanco
@@ -24,6 +26,7 @@ class DetalleProducto extends Model
         'idProducto' => 'int',
         'mostrarPrecioWeb' => 'boolean',
         'precio_pase' => 'float',
+        'solo_venta_online' => 'boolean',
     ];
 
     public function Producto()

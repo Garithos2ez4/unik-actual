@@ -608,20 +608,25 @@ class ProductoController extends Controller
                                 }
                                 $idProducto = $success;
 
-                                $this->productoService->validateState($idProducto);
-
-                                if ($request->has('mostrarPrecioWeb') || $request->has('precio_pase')) {
+                                if ($request->has('mostrarPrecioWeb') || $request->has('precio_pase') || $request->has('solo_venta_online') || $request->has('plazo_entrega_online')) {
                                     $mostrarWeb = $request->input('mostrarPrecioWeb') == '1' ? true : false;
                                     $precioPase = $request->input('precio_pase') ? floatval($request->input('precio_pase')) : null;
+                                    $soloVentaOnline = $request->input('solo_venta_online') == '1' ? true : false;
+                                    $plazoEntregaOnline = trim((string) $request->input('plazo_entrega_online', ''));
+                                    $plazoEntregaOnline = $plazoEntregaOnline !== '' ? mb_substr($plazoEntregaOnline, 0, 80) : null;
 
                                     \App\Models\Catalogo\DetalleProducto::updateOrCreate(
                                         ['idProducto' => $idProducto],
                                         [
                                             'mostrarPrecioWeb' => $mostrarWeb,
-                                            'precio_pase' => $precioPase
+                                            'precio_pase' => $precioPase,
+                                            'solo_venta_online' => $soloVentaOnline,
+                                            'plazo_entrega_online' => $soloVentaOnline ? $plazoEntregaOnline : null,
                                         ]
                                     );
                                 }
+
+                                $this->productoService->validateState($idProducto);
 
                                 // Si provino de Deltron, guardar la vinculación en inventario_proveedor_skus
                                 if ($request->filled('deltron_sku')) {
@@ -886,16 +891,21 @@ class ProductoController extends Controller
                         }
                     }
 
-                    if ($request->has('mostrarPrecioWeb') || $request->has('precio_pase')) {
+                    if ($request->has('mostrarPrecioWeb') || $request->has('precio_pase') || $request->has('solo_venta_online') || $request->has('plazo_entrega_online')) {
                         $realId = decrypt($idProducto);
                         $mostrarWeb = $request->input('mostrarPrecioWeb') == '1' ? true : false;
                         $precioPase = $request->input('precio_pase') ? floatval($request->input('precio_pase')) : null;
+                        $soloVentaOnline = $request->input('solo_venta_online') == '1' ? true : false;
+                        $plazoEntregaOnline = trim((string) $request->input('plazo_entrega_online', ''));
+                        $plazoEntregaOnline = $plazoEntregaOnline !== '' ? mb_substr($plazoEntregaOnline, 0, 80) : null;
 
                         \App\Models\Catalogo\DetalleProducto::updateOrCreate(
                             ['idProducto' => $realId],
                             [
                                 'mostrarPrecioWeb' => $mostrarWeb,
-                                'precio_pase' => $precioPase
+                                'precio_pase' => $precioPase,
+                                'solo_venta_online' => $soloVentaOnline,
+                                'plazo_entrega_online' => $soloVentaOnline ? $plazoEntregaOnline : null,
                             ]
                         );
                     }
