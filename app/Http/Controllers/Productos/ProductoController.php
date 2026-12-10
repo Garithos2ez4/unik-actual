@@ -5,7 +5,11 @@ namespace App\Http\Controllers\Productos;
 use App\Http\Controllers\Controller;
 use App\Models\Catalogo\DetalleProducto;
 use App\Models\Catalogo\Producto;
+use App\Models\Catalogo\ProductoVarianteConfig;
+use App\Models\Inventario\Almacen;
+use App\Models\Inventario\Inventario;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use App\Services\HeaderServiceInterface;
 use App\Services\CalculadoraServiceInterface;
 use App\Models\Catalogo\GrupoProducto;
@@ -360,7 +364,34 @@ class ProductoController extends Controller
             $queryBuilder->reemplazables();
         }
 
+        $incluirVarianteInfo = $request->boolean('solo_padres', false)
+            || $request->boolean('vendibles', false)
+            || $request->boolean('no_padre', false);
+
+        if ($incluirVarianteInfo) {
+            $queryBuilder->with([
+                'DetalleProducto:idProducto,tipo_variante,valor_variante',
+                'VarianteConfig:idProducto,ram,almacenamiento',
+                'Caracteristicas_Producto' => fn($q) => $q->whereIn('idCaracteristica', [5, 6]),
+            ]);
+        }
+
         $results = $queryBuilder->take(20)->get();
+
+        if ($incluirVarianteInfo) {
+            $results->transform(function ($item) {
+                $detalle = $item->DetalleProducto;
+                $config = $item->VarianteConfig;
+                $specs = $item->Caracteristicas_Producto->keyBy('idCaracteristica');
+                $ram = $config?->ram ?: ($specs->get(5)?->caracteristicaProducto ?: null);
+                $alm = $config?->almacenamiento ?: ($specs->get(6)?->caracteristicaProducto ?: null);
+
+                $item->setAttribute('tipo_variante', $detalle?->tipo_variante ?: 'COLOR');
+                $item->setAttribute('ram_actual', $ram);
+                $item->setAttribute('almacenamiento_actual', $alm);
+                return $item;
+            });
+        }
 
         return response()->json($results);
     }
@@ -742,6 +773,22 @@ class ProductoController extends Controller
                     \DB::beginTransaction();
                     // Solo actualizar si el campo fue enviado (no está disabled)
                     if ($request->has('titulo')) {
+                        $productoActual = Producto::with('DetalleProducto')->find(decrypt($idProducto));
+                        if (
+                            $productoActual
+                            && $productoActual->es_padre
+                            && optional($productoActual->DetalleProducto)->tipo_variante === 'CONFIGURACION'
+                            && Producto::tituloContieneRamOAlmacenamiento($titulo)
+                        ) {
+                            \DB::rollBack();
+                            $this->headerService->sendFlashAlerts(
+                                'Título no válido para Padre',
+                                'Un Contenedor Padre de Configuración no debe incluir datos de RAM ni Almacenamiento en el título para evitar confusiones al cliente.',
+                                'warning',
+                                'btn-warning'
+                            );
+                            return redirect()->back();
+                        }
                         $arrayProduct['nombreProducto'] = $titulo;
                     }
                     if ($request->has('tipoprecio') && !empty($tipoprecio)) {
@@ -1036,6 +1083,17 @@ class ProductoController extends Controller
             'idGrupo' => 'required|integer',
         ]);
 
+        $tipoVariante = $this->normalizarTipoVariante($request->input('tipo_variante'));
+        if ($tipoVariante === 'CONFIGURACION' && !in_array((int) $request->input('idGrupo'), Producto::GRUPOS_CONFIGURABLES_RAM_SSD, true)) {
+            $this->headerService->sendFlashAlerts(
+                'Grupo no compatible',
+                'Las variantes de RAM y Almacenamiento solo aplican a Laptops, PCs, All in One y Mini PC.',
+                'warning',
+                'btn-warning'
+            );
+            return back();
+        }
+
         $grupo = GrupoProducto::with('CategoriaProducto')->findOrFail($request->input('idGrupo'));
         $deltronService = app()->make(\App\Services\Deltron\DeltronApiService::class);
         $codigoPadre = $deltronService->generarSiguienteCodigoProducto(
@@ -1047,9 +1105,22 @@ class ProductoController extends Controller
         $lastId = (int) Producto::max('idProducto');
         $idNuevoPadre = $lastId + 1;
 
-        $imgPadre = $request->input('imagenProducto1');
-        if (empty($imgPadre) || str_contains($imgPadre, 'noimagen.webp')) {
-            $imgPadre = 'noimagen.webp';
+        $idActual = $request->input('idProductoActual');
+        $productoOrigen = $idActual ? Producto::with('Caracteristicas_Producto')->find($idActual) : null;
+
+        $imgPadre1 = $productoOrigen?->imagenProducto1 ?: $request->input('imagenProducto1');
+        if (empty($imgPadre1) || str_contains($imgPadre1, 'noimagen.webp')) {
+            $imgPadre1 = 'noimagen.webp';
+        }
+
+        $descripcionInput = trim((string) $request->input('descripcionProducto', ''));
+        $descripcionPadre = $descripcionInput !== ''
+            ? $descripcionInput
+            : ($productoOrigen?->descripcionProducto ?? '');
+
+        $nombrePadre = trim((string) $request->input('nombreProducto'));
+        if ($tipoVariante === 'CONFIGURACION') {
+            $nombrePadre = Producto::limpiarTituloConfiguracion($nombrePadre);
         }
 
         $padre = new Producto();
@@ -1058,14 +1129,19 @@ class ProductoController extends Controller
         $padre->idGrupo = $request->input('idGrupo');
         $padre->codigoProducto = $codigoPadre;
         $padre->UPC = '0';
-        $padre->nombreProducto = trim($request->input('nombreProducto'));
+        $padre->nombreProducto = $nombrePadre;
         $padre->modelo = trim($request->input('modelo'));
         $padre->partNumber = trim($request->input('partNumber') ?: $request->input('modelo'));
         $padre->precioDolar = floatval($request->input('precioDolar', 0));
         $padre->gananciaExtra = 0.00;
         $padre->garantia = $request->input('garantia', '12 meses');
-        $padre->descripcionProducto = $request->input('descripcionProducto', '');
-        $padre->imagenProducto1 = $imgPadre;
+        $padre->descripcionProducto = $descripcionPadre;
+        $padre->imagenProducto1 = $imgPadre1;
+        $padre->imagenProducto2 = $productoOrigen?->imagenProducto2;
+        $padre->imagenProducto3 = $productoOrigen?->imagenProducto3;
+        $padre->imagenProducto4 = $productoOrigen?->imagenProducto4;
+        $padre->videoUrl1 = $productoOrigen?->videoUrl1;
+        $padre->videoUrl2 = $productoOrigen?->videoUrl2;
         $padre->estadoProductoWeb = 'DISPONIBLE';
         $padre->stockMin = 1;
         $padre->usar_tc_fijo = 1;
@@ -1073,37 +1149,76 @@ class ProductoController extends Controller
         $padre->idProductoPadre = null;
         $padre->save();
 
+        if ($productoOrigen) {
+            foreach ($productoOrigen->Caracteristicas_Producto as $caracOrigen) {
+                if ($tipoVariante === 'CONFIGURACION' && in_array((int) $caracOrigen->idCaracteristica, [5, 6], true)) {
+                    continue;
+                }
+                DB::table('Caracteristicas_Producto')->updateOrInsert(
+                    ['idCaracteristica' => $caracOrigen->idCaracteristica, 'idProducto' => $padre->idProducto],
+                    ['caracteristicaProducto' => $caracOrigen->caracteristicaProducto]
+                );
+            }
+        }
+
         \App\Models\Catalogo\DetalleProducto::updateOrCreate(
             ['idProducto' => $padre->idProducto],
             [
                 'mostrarPrecioWeb' => true,
-                'tipo_variante' => 'COLOR',
+                'tipo_variante' => $tipoVariante,
                 'valor_variante' => '',
-                'codigo_color_hex' => '',
+                'codigo_color_hex' => $tipoVariante === 'COLOR' ? '' : null,
             ]
         );
 
         // Si se selecciono vincular el producto actual donde se abrio el modal:
-        $idActual = $request->input('idProductoActual');
-        if ($request->boolean('vincular_actual') && $idActual) {
-            $hijo = Producto::find($idActual);
+        if ($request->boolean('vincular_actual') && $productoOrigen) {
+            $hijo = $productoOrigen;
             if ($hijo && $hijo->idProducto != $padre->idProducto) {
                 $hijo->idProductoPadre = $padre->idProducto;
                 $hijo->es_padre = 0;
                 $hijo->save();
 
-                $colorNombre = trim($request->input('color_actual', ''));
-                $colorHex = trim($request->input('color_hex_actual', '#6c757d'));
+                if ($tipoVariante === 'CONFIGURACION') {
+                    $specs = $hijo->Caracteristicas_Producto->keyBy('idCaracteristica');
+                    $ramActual = trim((string) ($request->input('variante_ram_actual') ?: ($specs->get(5)?->caracteristicaProducto ?? '')));
+                    $almActual = trim((string) ($request->input('variante_almacenamiento_actual') ?: ($specs->get(6)?->caracteristicaProducto ?? '')));
+                    $valorVariante = $this->formatearValorConfiguracion($ramActual, $almActual);
 
-                DetalleProducto::updateOrCreate(
-                    ['idProducto' => $hijo->idProducto],
-                    [
-                        'tipo_variante' => 'COLOR',
-                        'valor_variante' => $colorNombre ?: 'Variante',
-                        'codigo_color_hex' => $colorHex ?: '#6c757d',
-                        'mostrarPrecioWeb' => true,
-                    ]
-                );
+                    DetalleProducto::updateOrCreate(
+                        ['idProducto' => $hijo->idProducto],
+                        [
+                            'tipo_variante' => 'CONFIGURACION',
+                            'valor_variante' => $valorVariante,
+                            'codigo_color_hex' => null,
+                            'mostrarPrecioWeb' => true,
+                        ]
+                    );
+
+                    if ($ramActual !== '' && $almActual !== '') {
+                        ProductoVarianteConfig::updateOrCreate(
+                            ['idProducto' => $hijo->idProducto],
+                            ['ram' => $ramActual, 'almacenamiento' => $almActual]
+                        );
+                    }
+
+                    $this->sincronizarCaracteristicasConfiguracion($hijo->idProducto, $ramActual, $almActual);
+                } else {
+                    $colorNombre = trim($request->input('color_actual', ''));
+                    $colorHex = trim($request->input('color_hex_actual', '#6c757d'));
+
+                    DetalleProducto::updateOrCreate(
+                        ['idProducto' => $hijo->idProducto],
+                        [
+                            'tipo_variante' => 'COLOR',
+                            'valor_variante' => $colorNombre ?: 'Variante',
+                            'codigo_color_hex' => $colorHex ?: '#6c757d',
+                            'mostrarPrecioWeb' => true,
+                        ]
+                    );
+
+                    ProductoVarianteConfig::where('idProducto', $hijo->idProducto)->delete();
+                }
             }
         }
 
@@ -1141,18 +1256,37 @@ class ProductoController extends Controller
     {
         $id = $this->resolverIdProducto($idProducto);
         $producto = Producto::findOrFail($id);
+        $tipoVariante = $this->normalizarTipoVariante($request->input('tipo_variante'));
+
+        if ($tipoVariante === 'CONFIGURACION' && !$producto->esConfigurableRamSsd()) {
+            $this->headerService->sendFlashAlerts(
+                'Grupo no compatible',
+                'Las variantes de RAM y Almacenamiento solo aplican a Laptops, PCs, All in One y Mini PC.',
+                'warning',
+                'btn-warning'
+            );
+            return back();
+        }
 
         $producto->es_padre = 1;
         $producto->idProductoPadre = null;
+        if ($tipoVariante === 'CONFIGURACION') {
+            $producto->nombreProducto = Producto::limpiarTituloConfiguracion($producto->nombreProducto);
+            DB::table('Caracteristicas_Producto')
+                ->where('idProducto', $producto->idProducto)
+                ->whereIn('idCaracteristica', [5, 6])
+                ->delete();
+            ProductoVarianteConfig::where('idProducto', $producto->idProducto)->delete();
+        }
         $producto->save();
 
         DetalleProducto::updateOrCreate(
             ['idProducto' => $producto->idProducto],
             [
                 'mostrarPrecioWeb' => true,
-                'tipo_variante' => 'COLOR',
+                'tipo_variante' => $tipoVariante,
                 'valor_variante' => '',
-                'codigo_color_hex' => '',
+                'codigo_color_hex' => $tipoVariante === 'COLOR' ? '' : null,
             ]
         );
 
@@ -1177,7 +1311,7 @@ class ProductoController extends Controller
             return back();
         }
 
-        $padre = Producto::findOrFail($idPadre);
+        $padre = Producto::with(['DetalleProducto', 'variantes.VarianteConfig', 'variantes.DetalleProducto'])->findOrFail($idPadre);
         $hijo = Producto::findOrFail($idHijo);
 
         if ($hijo->idProducto == $padre->idProducto) {
@@ -1195,39 +1329,423 @@ class ProductoController extends Controller
             return back();
         }
 
-        $color = trim($request->input('color', ''));
-        $colorHex = trim($request->input('color_hex', '#6c757d'));
-
-        $hijo->idProductoPadre = $padre->idProducto;
-        $hijo->es_padre = 0;
-        $hijo->save();
-
-        $padre->es_padre = 1;
-        $padre->save();
-
-        // Asegurar DetalleProducto para el padre si no existe
-        DetalleProducto::firstOrCreate(
-            ['idProducto' => $padre->idProducto],
-            [
-                'tipo_variante' => 'COLOR',
-                'valor_variante' => '',
-                'codigo_color_hex' => '',
-                'mostrarPrecioWeb' => true
-            ]
+        $tipoVariantePadre = $this->normalizarTipoVariante(
+            optional($padre->DetalleProducto)->tipo_variante ?: $request->input('tipo_variante')
         );
 
-        DetalleProducto::updateOrCreate(
-            ['idProducto' => $hijo->idProducto],
-            [
-                'tipo_variante' => 'COLOR',
-                'valor_variante' => $color ?: 'Variante',
-                'codigo_color_hex' => $colorHex ?: '#6c757d',
-                'mostrarPrecioWeb' => true
-            ]
-        );
+        if ($tipoVariantePadre === 'CONFIGURACION') {
+            if (!$padre->esConfigurableRamSsd() || !$hijo->esConfigurableRamSsd()) {
+                $this->headerService->sendFlashAlerts(
+                    'Producto no compatible',
+                    'Solo se pueden vincular variantes RAM/Almacenamiento entre Laptops, PCs, All in One y Mini PC.',
+                    'warning',
+                    'btn-warning'
+                );
+                return back();
+            }
+
+            $ram = trim((string) $request->input('variante_ram', ''));
+            $alm = trim((string) $request->input('variante_almacenamiento', ''));
+
+            if ($ram === '' || $alm === '') {
+                $this->headerService->sendFlashAlerts(
+                    'Datos incompletos',
+                    'Debes especificar la Memoria RAM y el Almacenamiento para vincular esta variante.',
+                    'warning',
+                    'btn-warning'
+                );
+                return back();
+            }
+
+            if ($this->existeConfiguracionDuplicada($padre, $ram, $alm, (int) $hijo->idProducto)) {
+                $this->headerService->sendFlashAlerts(
+                    'Configuración duplicada',
+                    "Ya existe una variante con la configuración {$ram} / {$alm} vinculada a {$padre->modelo}.",
+                    'warning',
+                    'btn-warning'
+                );
+                return back();
+            }
+
+            $hijo->idProductoPadre = $padre->idProducto;
+            $hijo->es_padre = 0;
+            $hijo->save();
+
+            $padre->es_padre = 1;
+            $padre->save();
+
+            DetalleProducto::firstOrCreate(
+                ['idProducto' => $padre->idProducto],
+                [
+                    'tipo_variante' => 'CONFIGURACION',
+                    'valor_variante' => '',
+                    'codigo_color_hex' => null,
+                    'mostrarPrecioWeb' => true,
+                ]
+            );
+
+            DetalleProducto::updateOrCreate(
+                ['idProducto' => $hijo->idProducto],
+                [
+                    'tipo_variante' => 'CONFIGURACION',
+                    'valor_variante' => $this->formatearValorConfiguracion($ram, $alm),
+                    'codigo_color_hex' => null,
+                    'mostrarPrecioWeb' => true,
+                ]
+            );
+
+            ProductoVarianteConfig::updateOrCreate(
+                ['idProducto' => $hijo->idProducto],
+                [
+                    'ram' => $ram,
+                    'almacenamiento' => $alm,
+                ]
+            );
+
+            $this->sincronizarCaracteristicasConfiguracion($hijo->idProducto, $ram, $alm);
+        } else {
+            $color = trim($request->input('color', ''));
+            $colorHex = trim($request->input('color_hex', '#6c757d'));
+
+            $hijo->idProductoPadre = $padre->idProducto;
+            $hijo->es_padre = 0;
+            $hijo->save();
+
+            $padre->es_padre = 1;
+            $padre->save();
+
+            // Asegurar DetalleProducto para el padre si no existe
+            DetalleProducto::firstOrCreate(
+                ['idProducto' => $padre->idProducto],
+                [
+                    'tipo_variante' => 'COLOR',
+                    'valor_variante' => '',
+                    'codigo_color_hex' => '',
+                    'mostrarPrecioWeb' => true
+                ]
+            );
+
+            DetalleProducto::updateOrCreate(
+                ['idProducto' => $hijo->idProducto],
+                [
+                    'tipo_variante' => 'COLOR',
+                    'valor_variante' => $color ?: 'Variante',
+                    'codigo_color_hex' => $colorHex ?: '#6c757d',
+                    'mostrarPrecioWeb' => true
+                ]
+            );
+
+            ProductoVarianteConfig::where('idProducto', $hijo->idProducto)->delete();
+        }
 
         $this->headerService->sendFlashAlerts('Variante Vinculada', "Se vinculo {$hijo->modelo} al producto padre {$padre->modelo}", 'success', 'btn-success');
         return back();
+    }
+
+    public function crearVarianteConfiguracion(Request $request, $idPadre)
+    {
+        $idPadreResolved = $this->resolverIdProducto($idPadre);
+        $padre = Producto::with(['DetalleProducto', 'variantes.VarianteConfig', 'variantes.DetalleProducto', 'GrupoProducto.CategoriaProducto'])
+            ->findOrFail($idPadreResolved);
+
+        $tipoVariantePadre = $this->normalizarTipoVariante(optional($padre->DetalleProducto)->tipo_variante);
+        if (!$padre->es_padre || $tipoVariantePadre !== 'CONFIGURACION' || !$padre->esConfigurableRamSsd()) {
+            $this->headerService->sendFlashAlerts(
+                'Acción no permitida',
+                'Solo los Contenedores Padre de Laptops, PCs, All in One y Mini PC de tipo Configuración permiten clonar variantes desde aquí.',
+                'warning',
+                'btn-warning'
+            );
+            return back();
+        }
+
+        $request->validate([
+            'variante_ram' => 'required|string|max:40',
+            'variante_almacenamiento' => 'required|string|max:40',
+            'precioDolar' => 'required|numeric|min:0',
+            'nombreProducto' => 'nullable|string|max:255',
+            'modelo' => 'nullable|string|max:100',
+            'partNumber' => 'nullable|string|max:100',
+            'idProductoBase' => 'nullable|integer',
+        ]);
+
+        $ram = trim((string) $request->input('variante_ram'));
+        $alm = trim((string) $request->input('variante_almacenamiento'));
+
+        if ($this->existeConfiguracionDuplicada($padre, $ram, $alm)) {
+            $this->headerService->sendFlashAlerts(
+                'Configuración duplicada',
+                "Ya existe una variante con la configuración {$ram} / {$alm} en {$padre->modelo}.",
+                'warning',
+                'btn-warning'
+            );
+            return back();
+        }
+
+        $idProductoBase = $request->input('idProductoBase');
+        $base = null;
+        if ($idProductoBase) {
+            $candidato = Producto::find($idProductoBase);
+            if ($candidato && ($candidato->idProducto == $padre->idProducto || $candidato->idProductoPadre == $padre->idProducto)) {
+                $base = $candidato;
+            }
+        }
+        if (!$base) {
+            $base = $padre->variantes->first() ?: $padre;
+        }
+
+        $modeloManual = trim((string) $request->input('modelo', ''));
+        if ($modeloManual !== '' && Producto::where('modelo', $modeloManual)->exists()) {
+            $this->headerService->sendFlashAlerts(
+                'Modelo ya existente',
+                "El modelo {$modeloManual} ya se encuentra registrado en otro producto.",
+                'warning',
+                'btn-warning'
+            );
+            return back();
+        }
+
+        $partNumberManual = trim((string) $request->input('partNumber', ''));
+        if ($partNumberManual !== '' && $partNumberManual !== '0' && Producto::where('partNumber', $partNumberManual)->exists()) {
+            $this->headerService->sendFlashAlerts(
+                'Part Number ya existente',
+                "El Part Number {$partNumberManual} ya se encuentra registrado en otro producto.",
+                'warning',
+                'btn-warning'
+            );
+            return back();
+        }
+
+        $nuevoHijo = DB::transaction(function () use ($request, $padre, $base, $ram, $alm, $modeloManual, $partNumberManual) {
+            $grupo = $base->GrupoProducto ?: GrupoProducto::with('CategoriaProducto')->findOrFail($base->idGrupo);
+            $deltronService = app()->make(\App\Services\Deltron\DeltronApiService::class);
+            $codigoProducto = $deltronService->generarSiguienteCodigoProducto(
+                $grupo->idGrupoProducto,
+                $grupo->nombreGrupo,
+                $grupo->CategoriaProducto ? $grupo->CategoriaProducto->nombreCategoria : null
+            );
+
+            $idNuevo = ((int) Producto::max('idProducto')) + 1;
+            $modeloFinal = $modeloManual !== ''
+                ? $modeloManual
+                : $this->generarModeloUnicoConfiguracion($base->modelo ?: $padre->modelo, $ram, $alm);
+
+            $partNumberBase = trim((string) ($base->partNumber ?: ($padre->partNumber ?: $modeloFinal)));
+            if ($partNumberBase === '' || $partNumberBase === '0') {
+                $partNumberBase = $modeloFinal;
+            }
+            $partNumberFinal = $partNumberManual !== ''
+                ? $partNumberManual
+                : $this->generarPartNumberUnicoConfiguracion($partNumberBase, $ram, $alm);
+
+            $nombreManual = trim((string) $request->input('nombreProducto', ''));
+            $tituloBasePadre = Producto::limpiarTituloConfiguracion($padre->nombreProducto);
+            $nombreFinal = $nombreManual !== ''
+                ? mb_substr($nombreManual, 0, 255)
+                : mb_substr($tituloBasePadre . " ({$ram} RAM / {$alm})", 0, 255);
+
+            $fuentesMedia = collect([$base])->merge($padre->variantes)->push($padre)->unique('idProducto');
+            $primerValorNoVacio = static function (string $campo) use ($fuentesMedia) {
+                foreach ($fuentesMedia as $fuente) {
+                    $val = $fuente->{$campo} ?? null;
+                    if (!empty($val) && !($campo === 'imagenProducto1' && str_contains((string) $val, 'noimagen.webp'))) {
+                        return $val;
+                    }
+                }
+                return null;
+            };
+
+            $hijo = new Producto();
+            $hijo->idProducto = $idNuevo;
+            $hijo->idMarca = $base->idMarca;
+            $hijo->idGrupo = $base->idGrupo;
+            $hijo->codigoProducto = $codigoProducto;
+            $hijo->UPC = '0';
+            $hijo->nombreProducto = $nombreFinal;
+            $hijo->modelo = $modeloFinal;
+            $hijo->partNumber = $partNumberFinal;
+            $hijo->precioDolar = round((float) $request->input('precioDolar'), 2);
+            $hijo->gananciaExtra = (float) ($base->gananciaExtra ?? 0.00);
+            $hijo->garantia = $base->garantia ?: '12 meses';
+            $hijo->descripcionProducto = $primerValorNoVacio('descripcionProducto') ?? '';
+            $hijo->imagenProducto1 = $primerValorNoVacio('imagenProducto1') ?: 'noimagen.webp';
+            $hijo->imagenProducto2 = $primerValorNoVacio('imagenProducto2');
+            $hijo->imagenProducto3 = $primerValorNoVacio('imagenProducto3');
+            $hijo->imagenProducto4 = $primerValorNoVacio('imagenProducto4');
+            $hijo->videoUrl1 = $primerValorNoVacio('videoUrl1');
+            $hijo->videoUrl2 = $primerValorNoVacio('videoUrl2');
+            $hijo->estadoProductoWeb = 'DISPONIBLE';
+            $hijo->stockMin = (int) ($base->stockMin ?: 1);
+            $hijo->usar_tc_fijo = $base->usar_tc_fijo !== null ? (bool) $base->usar_tc_fijo : true;
+            $hijo->tc_fijo = $base->tc_fijo;
+            $hijo->es_padre = 0;
+            $hijo->idProductoPadre = $padre->idProducto;
+            $hijo->save();
+
+            DetalleProducto::updateOrCreate(
+                ['idProducto' => $hijo->idProducto],
+                [
+                    'mostrarPrecioWeb' => true,
+                    'solo_venta_online' => false,
+                    'plazo_entrega_online' => null,
+                    'tipo_variante' => 'CONFIGURACION',
+                    'valor_variante' => $this->formatearValorConfiguracion($ram, $alm),
+                    'codigo_color_hex' => null,
+                ]
+            );
+
+            ProductoVarianteConfig::updateOrCreate(
+                ['idProducto' => $hijo->idProducto],
+                [
+                    'ram' => $ram,
+                    'almacenamiento' => $alm,
+                ]
+            );
+
+            $almacenes = Almacen::all();
+            foreach ($almacenes as $almacen) {
+                Inventario::firstOrCreate(
+                    ['idProducto' => $hijo->idProducto, 'idAlmacen' => $almacen->idAlmacen],
+                    ['stock' => 0]
+                );
+            }
+
+            $caracteristicasBase = DB::table('Caracteristicas_Producto')
+                ->where('idProducto', $base->idProducto)
+                ->get();
+
+            if ($caracteristicasBase->isEmpty()) {
+                foreach ($fuentesMedia as $fuente) {
+                    if ((int) $fuente->idProducto === (int) $base->idProducto) {
+                        continue;
+                    }
+                    $candidatoSpecs = DB::table('Caracteristicas_Producto')
+                        ->where('idProducto', $fuente->idProducto)
+                        ->get();
+                    if ($candidatoSpecs->isNotEmpty()) {
+                        $caracteristicasBase = $candidatoSpecs;
+                        break;
+                    }
+                }
+            }
+
+            foreach ($caracteristicasBase as $carac) {
+                DB::table('Caracteristicas_Producto')->updateOrInsert(
+                    ['idCaracteristica' => $carac->idCaracteristica, 'idProducto' => $hijo->idProducto],
+                    ['caracteristicaProducto' => $carac->caracteristicaProducto]
+                );
+            }
+
+            $this->sincronizarCaracteristicasConfiguracion($hijo->idProducto, $ram, $alm);
+
+            return $hijo;
+        });
+
+        $this->headerService->sendFlashAlerts(
+            'Configuración Creada',
+            "Se creó la variante {$nuevoHijo->modelo} ({$ram} / {$alm}) vinculada a {$padre->modelo}.",
+            'success',
+            'btn-success'
+        );
+
+        return back();
+    }
+
+    private function normalizarTipoVariante(?string $tipo): string
+    {
+        return strtoupper(trim((string) $tipo)) === 'CONFIGURACION' ? 'CONFIGURACION' : 'COLOR';
+    }
+
+    private function formatearValorConfiguracion(?string $ram, ?string $almacenamiento): string
+    {
+        $partes = array_values(array_filter([
+            trim((string) $ram),
+            trim((string) $almacenamiento),
+        ], fn($v) => $v !== ''));
+
+        return !empty($partes) ? implode(' / ', $partes) : 'Configuración';
+    }
+
+    private function sincronizarCaracteristicasConfiguracion(int $idProducto, ?string $ram, ?string $almacenamiento): void
+    {
+        $ramLimpia = trim((string) $ram);
+        $almLimpio = trim((string) $almacenamiento);
+
+        if ($ramLimpia !== '') {
+            DB::table('Caracteristicas_Producto')->updateOrInsert(
+                ['idCaracteristica' => 5, 'idProducto' => $idProducto],
+                ['caracteristicaProducto' => $ramLimpia]
+            );
+        }
+
+        if ($almLimpio !== '') {
+            DB::table('Caracteristicas_Producto')->updateOrInsert(
+                ['idCaracteristica' => 6, 'idProducto' => $idProducto],
+                ['caracteristicaProducto' => $almLimpio]
+            );
+        }
+    }
+
+    private function existeConfiguracionDuplicada(Producto $padre, string $ram, string $almacenamiento, ?int $ignorarIdProducto = null): bool
+    {
+        $normalizar = fn(string $texto) => mb_strtolower(preg_replace('/\s+/', ' ', trim($texto)));
+        $ramBuscada = $normalizar($ram);
+        $almBuscado = $normalizar($almacenamiento);
+
+        $variantes = $padre->variantes()->with(['VarianteConfig', 'DetalleProducto'])->get();
+        foreach ($variantes as $variante) {
+            if ($ignorarIdProducto && (int) $variante->idProducto === $ignorarIdProducto) {
+                continue;
+            }
+            $config = $variante->VarianteConfig;
+            if ($config) {
+                if ($normalizar((string) $config->ram) === $ramBuscada && $normalizar((string) $config->almacenamiento) === $almBuscado) {
+                    return true;
+                }
+                continue;
+            }
+            $det = $variante->DetalleProducto;
+            if ($det && $det->valor_variante && $normalizar((string) $det->valor_variante) === $normalizar("{$ram} / {$alm}")) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function generarModeloUnicoConfiguracion(string $modeloBase, string $ram, string $almacenamiento): string
+    {
+        return $this->construirIdentificadorUnicoConfiguracion('modelo', $modeloBase, $ram, $almacenamiento, 'LAPTOP');
+    }
+
+    private function generarPartNumberUnicoConfiguracion(string $partNumberBase, string $ram, string $almacenamiento): string
+    {
+        return $this->construirIdentificadorUnicoConfiguracion('partNumber', $partNumberBase, $ram, $almacenamiento, 'PN');
+    }
+
+    private function construirIdentificadorUnicoConfiguracion(
+        string $columna,
+        string $baseValor,
+        string $ram,
+        string $almacenamiento,
+        string $fallbackPrefijo = 'LAPTOP'
+    ): string {
+        $prefijoLimpio = preg_replace('/-\d+GB-\d+(?:GB|TB)(?:SSD)?(?:-\d+)?$/i', '', trim($baseValor));
+        $prefijo = ($prefijoLimpio !== null && $prefijoLimpio !== '') ? $prefijoLimpio : $fallbackPrefijo;
+
+        $sufijoRam = preg_replace('/[^A-Z0-9]/', '', strtoupper($ram));
+        $almSinSsd = preg_replace('/\s*SSD\b/i', '', $almacenamiento);
+        $sufijoAlm = preg_replace('/[^A-Z0-9]/', '', strtoupper((string) $almSinSsd));
+        $candidatoBase = mb_substr("{$prefijo}-{$sufijoRam}-{$sufijoAlm}", 0, 95);
+
+        $candidato = $candidatoBase;
+        $contador = 2;
+        while (Producto::where($columna, $candidato)->exists()) {
+            $candidato = mb_substr($candidatoBase, 0, 95) . '-' . $contador;
+            $contador++;
+        }
+
+        return $candidato;
     }
 
     public function desvincularVariante(Request $request, $idHijo)
@@ -1238,6 +1756,8 @@ class ProductoController extends Controller
 
         $hijo->idProductoPadre = null;
         $hijo->save();
+
+        ProductoVarianteConfig::where('idProducto', $hijo->idProducto)->delete();
 
         if ($idPadreAnterior) {
             $tieneMasHijos = Producto::where('idProductoPadre', $idPadreAnterior)->exists();

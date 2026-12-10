@@ -287,6 +287,8 @@ class DeltronBatchImportService
                         $detalleData
                     );
 
+                    \App\Models\Catalogo\ProductoVarianteConfig::where('idProducto', $idProducto)->delete();
+
                     // 3-5. Persistir inventario físico local, Inventario_Proveedor y SKU proveedor
                     $this->persistirInventarioYProveedor($idProducto, $sku, $pn, $itemData, $ghostProd, $almacenes);
 

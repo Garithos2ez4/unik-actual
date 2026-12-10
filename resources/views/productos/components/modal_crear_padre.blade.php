@@ -1,4 +1,15 @@
 {{-- Modal Crear / Convertir Producto Padre --}}
+@php
+    $esConfigurableRamSsd = $producto->esConfigurableRamSsd();
+    $tipoVarianteDefaultModal = $esConfigurableRamSsd
+        ? (optional($producto->DetalleProducto)->tipo_variante ?: 'CONFIGURACION')
+        : 'COLOR';
+    $specsModalPadre = $producto->Caracteristicas_Producto->keyBy('idCaracteristica');
+    $ramActualModal = optional($producto->VarianteConfig)->ram ?: ($specsModalPadre->get(5)?->caracteristicaProducto ?? '');
+    $almActualModal = optional($producto->VarianteConfig)->almacenamiento ?: ($specsModalPadre->get(6)?->caracteristicaProducto ?? '');
+    $tituloOriginalModal = $producto->nombreProducto;
+    $tituloLimpioConfigModal = \App\Models\Catalogo\Producto::limpiarTituloConfiguracion($tituloOriginalModal);
+@endphp
 <div class="modal fade text-start" id="modalCrearPadreComponent" tabindex="-1" aria-labelledby="modalCrearPadreComponentLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content shadow border-0">
@@ -38,14 +49,48 @@
 
                             <div class="alert alert-light border small text-muted mb-3 py-2">
                                 <i class="bi bi-info-circle text-primary me-1"></i>
-                                Un <strong>Producto Padre</strong> es un contenedor virtual que agrupa variantes de color/modelo. No recibe stock fisico directo; el stock y series pertenecen a sus variantes hijas.
+                                Un <strong>Producto Padre</strong> es un contenedor virtual que agrupa variantes de color o configuración (RAM / Almacenamiento). No recibe stock fisico directo; el stock y series pertenecen a sus variantes hijas.
                             </div>
 
                             <div class="row g-3">
+                                @if ($esConfigurableRamSsd)
+                                <div class="col-12">
+                                    <label class="form-label fw-bold d-block">Tipo de Variantes del Contenedor Padre:</label>
+                                    <div class="btn-group w-100" role="group" aria-label="Tipo de variantes">
+                                        <input type="radio" class="btn-check" name="tipo_variante" id="radioTipoColorNuevoPadre" value="COLOR" {{ $tipoVarianteDefaultModal === 'COLOR' ? 'checked' : '' }} onchange="cambiarTipoVarianteModalPadre(this.value)">
+                                        <label class="btn btn-outline-primary" for="radioTipoColorNuevoPadre">
+                                            <i class="bi bi-palette-fill me-1"></i> Por Color
+                                        </label>
+
+                                        <input type="radio" class="btn-check" name="tipo_variante" id="radioTipoConfigNuevoPadre" value="CONFIGURACION" {{ $tipoVarianteDefaultModal === 'CONFIGURACION' ? 'checked' : '' }} onchange="cambiarTipoVarianteModalPadre(this.value)">
+                                        <label class="btn btn-outline-primary" for="radioTipoConfigNuevoPadre">
+                                            <i class="bi bi-cpu-fill me-1"></i> Por Configuración (RAM / Almacenamiento)
+                                        </label>
+                                    </div>
+                                </div>
+                                @else
+                                    <input type="hidden" name="tipo_variante" value="COLOR">
+                                @endif
+
                                 <div class="col-12">
                                     <label class="form-label fw-bold">Titulo del Producto Padre (Generico):</label>
-                                    <input type="text" name="nombreProducto" class="form-control" value="{{ $producto->nombreProducto }}" required maxlength="255">
-                                    <small class="text-muted">Recomendado: Quitar el color especifico del titulo para que aplique a todas sus variantes.</small>
+                                    <input type="text"
+                                        name="nombreProducto"
+                                        id="inputTituloNuevoPadre"
+                                        class="form-control"
+                                        value="{{ $tipoVarianteDefaultModal === 'CONFIGURACION' ? $tituloLimpioConfigModal : $tituloOriginalModal }}"
+                                        data-titulo-original="{{ $tituloOriginalModal }}"
+                                        data-titulo-limpio="{{ $tituloLimpioConfigModal }}"
+                                        oninput="this.dataset.manualEdited = '1'"
+                                        required
+                                        maxlength="255">
+                                    <small class="text-muted" id="ayudaTituloNuevoPadre">
+                                        @if ($tipoVarianteDefaultModal === 'CONFIGURACION')
+                                            Obligatorio: El Contenedor Padre de configuración no debe incluir RAM ni Almacenamiento en el título para evitar confusiones al cliente.
+                                        @else
+                                            Recomendado: Quitar el color especifico del título para que aplique a todas sus variantes.
+                                        @endif
+                                    </small>
                                 </div>
 
                                 <div class="col-md-6">
@@ -93,8 +138,8 @@
                                 </div>
 
                                 <div class="col-md-6">
-                                    <label class="form-label fw-bold">Foto Inicial de Catalogo:</label>
-                                    <input type="text" class="form-control bg-light" value="Hereda foto del producto actual" disabled readonly>
+                                    <label class="form-label fw-bold">Multimedia y Ficha Inicial:</label>
+                                    <input type="text" class="form-control bg-light" value="Hereda fotos (1-4), videos y descripción del producto actual" disabled readonly>
                                 </div>
                             </div>
 
@@ -110,50 +155,77 @@
                                     </label>
                                 </div>
 
-                                <div class="row g-2 mt-2 align-items-end" id="bloqueConfigVarianteActual">
-                                    <div class="col-md-8">
-                                        <label class="form-label small fw-bold text-muted mb-1">Nombre del Color / Variante:</label>
-                                        <input type="text" name="color_actual" id="inputNombreColorActual" class="form-control" placeholder="Ej. Negro, Gris, Blanco..." value="{{ optional($producto->DetalleProducto)->valor_variante ?: '' }}" oninput="autoDetectarColorPorTexto(this.value, 'pickerHexActual', 'inputHexActual')">
-                                    </div>
-                                    <div class="col-md-4">
-                                        <label class="form-label small fw-bold text-muted mb-1">Color de la bolita:</label>
-                                        <div class="d-flex align-items-center gap-2">
-                                            <input type="color" class="form-control form-control-color p-1 shadow-xs" id="pickerHexActual" value="{{ optional($producto->DetalleProducto)->codigo_color_hex ?: '#1a1a1a' }}" style="width: 44px; height: 38px; cursor: pointer;" title="Haz clic para afinar el tono visual" oninput="document.getElementById('inputHexActual').value = this.value">
-                                            <input type="hidden" name="color_hex_actual" id="inputHexActual" value="{{ optional($producto->DetalleProducto)->codigo_color_hex ?: '#1a1a1a' }}">
-                                            <small class="text-muted" style="font-size: 0.72rem; line-height: 1.1;">Clic para afinar tono</small>
+                                <div class="mt-2" id="bloqueConfigVarianteActual">
+                                    {{-- Sub-bloque COLOR --}}
+                                    <div class="row g-2 align-items-end" id="bloqueInputsColorActual" style="{{ $tipoVarianteDefaultModal === 'COLOR' ? '' : 'display:none;' }}">
+                                        <div class="col-md-8">
+                                            <label class="form-label small fw-bold text-muted mb-1">Nombre del Color / Variante:</label>
+                                            <input type="text" name="color_actual" id="inputNombreColorActual" class="form-control" placeholder="Ej. Negro, Gris, Blanco..." value="{{ $tipoVarianteDefaultModal === 'COLOR' ? (optional($producto->DetalleProducto)->valor_variante ?: '') : '' }}" oninput="autoDetectarColorPorTexto(this.value, 'pickerHexActual', 'inputHexActual')">
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label small fw-bold text-muted mb-1">Color de la bolita:</label>
+                                            <div class="d-flex align-items-center gap-2">
+                                                <input type="color" class="form-control form-control-color p-1 shadow-xs" id="pickerHexActual" value="{{ optional($producto->DetalleProducto)->codigo_color_hex ?: '#1a1a1a' }}" style="width: 44px; height: 38px; cursor: pointer;" title="Haz clic para afinar el tono visual" oninput="document.getElementById('inputHexActual').value = this.value">
+                                                <input type="hidden" name="color_hex_actual" id="inputHexActual" value="{{ optional($producto->DetalleProducto)->codigo_color_hex ?: '#1a1a1a' }}">
+                                                <small class="text-muted" style="font-size: 0.72rem; line-height: 1.1;">Clic para afinar tono</small>
+                                            </div>
+                                        </div>
+
+                                        {{-- Selector Rápido de Colores (1 clic) --}}
+                                        <div class="col-12 mt-2">
+                                            <small class="text-muted d-block mb-1" style="font-size: 0.72rem;">Colores sugeridos (1 clic):</small>
+                                            <div class="d-flex flex-wrap gap-1">
+                                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-pill d-inline-flex align-items-center gap-1" style="font-size: 0.75rem;" onclick="aplicarColorRapido('Negro', '#1a1a1a', 'inputNombreColorActual', 'pickerHexActual', 'inputHexActual')">
+                                                    <span class="rounded-circle d-inline-block" style="width: 10px; height: 10px; background-color: #1a1a1a; border: 1px solid #fff;"></span> Negro
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-pill d-inline-flex align-items-center gap-1" style="font-size: 0.75rem;" onclick="aplicarColorRapido('Blanco', '#ffffff', 'inputNombreColorActual', 'pickerHexActual', 'inputHexActual')">
+                                                    <span class="rounded-circle d-inline-block" style="width: 10px; height: 10px; background-color: #ffffff; border: 1px solid #ccc;"></span> Blanco
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-pill d-inline-flex align-items-center gap-1" style="font-size: 0.75rem;" onclick="aplicarColorRapido('Gris', '#6c757d', 'inputNombreColorActual', 'pickerHexActual', 'inputHexActual')">
+                                                    <span class="rounded-circle d-inline-block" style="width: 10px; height: 10px; background-color: #6c757d; border: 1px solid #fff;"></span> Gris
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-pill d-inline-flex align-items-center gap-1" style="font-size: 0.75rem;" onclick="aplicarColorRapido('Plata', '#c0c0c0', 'inputNombreColorActual', 'pickerHexActual', 'inputHexActual')">
+                                                    <span class="rounded-circle d-inline-block" style="width: 10px; height: 10px; background-color: #c0c0c0; border: 1px solid #aaa;"></span> Plata
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-pill d-inline-flex align-items-center gap-1" style="font-size: 0.75rem;" onclick="aplicarColorRapido('Azul', '#0d6efd', 'inputNombreColorActual', 'pickerHexActual', 'inputHexActual')">
+                                                    <span class="rounded-circle d-inline-block" style="width: 10px; height: 10px; background-color: #0d6efd; border: 1px solid #fff;"></span> Azul
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-pill d-inline-flex align-items-center gap-1" style="font-size: 0.75rem;" onclick="aplicarColorRapido('Rojo', '#dc3545', 'inputNombreColorActual', 'pickerHexActual', 'inputHexActual')">
+                                                    <span class="rounded-circle d-inline-block" style="width: 10px; height: 10px; background-color: #dc3545; border: 1px solid #fff;"></span> Rojo
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-pill d-inline-flex align-items-center gap-1" style="font-size: 0.75rem;" onclick="aplicarColorRapido('Dorado', '#d4af37', 'inputNombreColorActual', 'pickerHexActual', 'inputHexActual')">
+                                                    <span class="rounded-circle d-inline-block" style="width: 10px; height: 10px; background-color: #d4af37; border: 1px solid #fff;"></span> Dorado
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-pill d-inline-flex align-items-center gap-1" style="font-size: 0.75rem;" onclick="aplicarColorRapido('Rose Gold', '#e83e8c', 'inputNombreColorActual', 'pickerHexActual', 'inputHexActual')">
+                                                    <span class="rounded-circle d-inline-block" style="width: 10px; height: 10px; background-color: #e83e8c; border: 1px solid #fff;"></span> Rose Gold
+                                                </button>
+                                            </div>
                                         </div>
                                     </div>
 
-                                    {{-- Selector Rápido de Colores (1 clic) --}}
-                                    <div class="col-12 mt-2">
-                                        <small class="text-muted d-block mb-1" style="font-size: 0.72rem;">Colores sugeridos (1 clic):</small>
-                                        <div class="d-flex flex-wrap gap-1">
-                                            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-pill d-inline-flex align-items-center gap-1" style="font-size: 0.75rem;" onclick="aplicarColorRapido('Negro', '#1a1a1a', 'inputNombreColorActual', 'pickerHexActual', 'inputHexActual')">
-                                                <span class="rounded-circle d-inline-block" style="width: 10px; height: 10px; background-color: #1a1a1a; border: 1px solid #fff;"></span> Negro
-                                            </button>
-                                            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-pill d-inline-flex align-items-center gap-1" style="font-size: 0.75rem;" onclick="aplicarColorRapido('Blanco', '#ffffff', 'inputNombreColorActual', 'pickerHexActual', 'inputHexActual')">
-                                                <span class="rounded-circle d-inline-block" style="width: 10px; height: 10px; background-color: #ffffff; border: 1px solid #ccc;"></span> Blanco
-                                            </button>
-                                            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-pill d-inline-flex align-items-center gap-1" style="font-size: 0.75rem;" onclick="aplicarColorRapido('Gris', '#6c757d', 'inputNombreColorActual', 'pickerHexActual', 'inputHexActual')">
-                                                <span class="rounded-circle d-inline-block" style="width: 10px; height: 10px; background-color: #6c757d; border: 1px solid #fff;"></span> Gris
-                                            </button>
-                                            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-pill d-inline-flex align-items-center gap-1" style="font-size: 0.75rem;" onclick="aplicarColorRapido('Plata', '#c0c0c0', 'inputNombreColorActual', 'pickerHexActual', 'inputHexActual')">
-                                                <span class="rounded-circle d-inline-block" style="width: 10px; height: 10px; background-color: #c0c0c0; border: 1px solid #aaa;"></span> Plata
-                                            </button>
-                                            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-pill d-inline-flex align-items-center gap-1" style="font-size: 0.75rem;" onclick="aplicarColorRapido('Azul', '#0d6efd', 'inputNombreColorActual', 'pickerHexActual', 'inputHexActual')">
-                                                <span class="rounded-circle d-inline-block" style="width: 10px; height: 10px; background-color: #0d6efd; border: 1px solid #fff;"></span> Azul
-                                            </button>
-                                            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-pill d-inline-flex align-items-center gap-1" style="font-size: 0.75rem;" onclick="aplicarColorRapido('Rojo', '#dc3545', 'inputNombreColorActual', 'pickerHexActual', 'inputHexActual')">
-                                                <span class="rounded-circle d-inline-block" style="width: 10px; height: 10px; background-color: #dc3545; border: 1px solid #fff;"></span> Rojo
-                                            </button>
-                                            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-pill d-inline-flex align-items-center gap-1" style="font-size: 0.75rem;" onclick="aplicarColorRapido('Dorado', '#d4af37', 'inputNombreColorActual', 'pickerHexActual', 'inputHexActual')">
-                                                <span class="rounded-circle d-inline-block" style="width: 10px; height: 10px; background-color: #d4af37; border: 1px solid #fff;"></span> Dorado
-                                            </button>
-                                            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-pill d-inline-flex align-items-center gap-1" style="font-size: 0.75rem;" onclick="aplicarColorRapido('Rose Gold', '#e83e8c', 'inputNombreColorActual', 'pickerHexActual', 'inputHexActual')">
-                                                <span class="rounded-circle d-inline-block" style="width: 10px; height: 10px; background-color: #e83e8c; border: 1px solid #fff;"></span> Rose Gold
-                                            </button>
+                                    @if ($esConfigurableRamSsd)
+                                    {{-- Sub-bloque CONFIGURACION (RAM / Almacenamiento) --}}
+                                    <div class="row g-2" id="bloqueInputsConfigActual" style="{{ $tipoVarianteDefaultModal === 'CONFIGURACION' ? '' : 'display:none;' }}">
+                                        <div class="col-md-6">
+                                            <label class="form-label small fw-bold text-muted mb-1">Memoria RAM actual:</label>
+                                            <input type="text" name="variante_ram_actual" id="inputRamActualModal" class="form-control form-control-sm" placeholder="Ej. 8 GB, 16 GB..." value="{{ $ramActualModal }}" maxlength="40">
+                                            <div class="d-flex flex-wrap gap-1 mt-1">
+                                                @foreach(['8 GB', '12 GB', '16 GB', '24 GB', '32 GB', '64 GB'] as $ramOpt)
+                                                    <button type="button" class="btn btn-xs btn-outline-primary py-0 px-2 rounded-pill" style="font-size: 0.72rem;" onclick="document.getElementById('inputRamActualModal').value = '{{ $ramOpt }}'">{{ $ramOpt }}</button>
+                                                @endforeach
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label small fw-bold text-muted mb-1">Almacenamiento actual:</label>
+                                            <input type="text" name="variante_almacenamiento_actual" id="inputAlmActualModal" class="form-control form-control-sm" placeholder="Ej. 512 GB SSD, 1 TB SSD..." value="{{ $almActualModal }}" maxlength="40">
+                                            <div class="d-flex flex-wrap gap-1 mt-1">
+                                                @foreach(['256 GB SSD', '512 GB SSD', '1 TB SSD', '2 TB SSD'] as $almOpt)
+                                                    <button type="button" class="btn btn-xs btn-outline-primary py-0 px-2 rounded-pill" style="font-size: 0.72rem;" onclick="document.getElementById('inputAlmActualModal').value = '{{ $almOpt }}'">{{ $almOpt }}</button>
+                                                @endforeach
+                                            </div>
                                         </div>
                                     </div>
+                                    @endif
                                 </div>
                             </div>
                             @endif
@@ -176,10 +248,28 @@
                             <p class="text-muted small mb-4">
                                 Al convertir este producto en contenedor padre, pasara a tener <code>es_padre = 1</code>.
                                 Sera el agrupador de variantes en la tienda WebUnik y no admitira ingresos directos de inventario fisico en Logunk.
-                                Despues podras vincularle sus variantes hijas de color.
+                                Si eliges <strong>Configuración (RAM / Almacenamiento)</strong>, se retirarán automáticamente los datos de RAM y Almacenamiento del título y sus características base.
                             </p>
                             <form action="{{ route('producto.convertir_en_padre', [encrypt($producto->idProducto)]) }}" method="POST">
                                 @csrf
+                                @if ($esConfigurableRamSsd)
+                                <div class="mb-3 text-start" style="max-width: 480px; margin: 0 auto;">
+                                    <label class="form-label fw-bold small d-block text-center">Tipo de Variantes que agrupará:</label>
+                                    <div class="btn-group w-100" role="group">
+                                        <input type="radio" class="btn-check" name="tipo_variante" id="radioTipoColorConvertir" value="COLOR" {{ $tipoVarianteDefaultModal === 'COLOR' ? 'checked' : '' }}>
+                                        <label class="btn btn-outline-secondary btn-sm" for="radioTipoColorConvertir">
+                                            <i class="bi bi-palette-fill me-1"></i> Color
+                                        </label>
+
+                                        <input type="radio" class="btn-check" name="tipo_variante" id="radioTipoConfigConvertir" value="CONFIGURACION" {{ $tipoVarianteDefaultModal === 'CONFIGURACION' ? 'checked' : '' }}>
+                                        <label class="btn btn-outline-secondary btn-sm" for="radioTipoConfigConvertir">
+                                            <i class="bi bi-cpu-fill me-1"></i> Configuración (RAM / Almacenamiento)
+                                        </label>
+                                    </div>
+                                </div>
+                                @else
+                                    <input type="hidden" name="tipo_variante" value="COLOR">
+                                @endif
                                 <div class="d-flex justify-content-center gap-2">
                                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
                                     <button type="submit" class="btn btn-warning px-4 fw-bold shadow">
@@ -253,7 +343,31 @@ function autoDetectarColorPorTexto(texto, pickerId, hiddenHexId) {
 function toggleConfigVarianteActual(checked) {
     let bloque = document.getElementById('bloqueConfigVarianteActual');
     if (bloque) {
-        bloque.style.display = checked ? 'flex' : 'none';
+        bloque.style.display = checked ? 'block' : 'none';
+    }
+}
+
+function cambiarTipoVarianteModalPadre(tipo) {
+    const bloqueColor = document.getElementById('bloqueInputsColorActual');
+    const bloqueConfig = document.getElementById('bloqueInputsConfigActual');
+    const inputTitulo = document.getElementById('inputTituloNuevoPadre');
+    const ayudaTitulo = document.getElementById('ayudaTituloNuevoPadre');
+
+    if (bloqueColor) {
+        bloqueColor.style.display = (tipo === 'COLOR') ? 'flex' : 'none';
+    }
+    if (bloqueConfig) {
+        bloqueConfig.style.display = (tipo === 'CONFIGURACION') ? 'flex' : 'none';
+    }
+    if (inputTitulo && inputTitulo.dataset.manualEdited !== '1') {
+        inputTitulo.value = (tipo === 'CONFIGURACION')
+            ? (inputTitulo.dataset.tituloLimpio || inputTitulo.value)
+            : (inputTitulo.dataset.tituloOriginal || inputTitulo.value);
+    }
+    if (ayudaTitulo) {
+        ayudaTitulo.textContent = (tipo === 'CONFIGURACION')
+            ? 'Obligatorio: El Contenedor Padre de configuración no debe incluir RAM ni Almacenamiento en el título para evitar confusiones al cliente.'
+            : 'Recomendado: Quitar el color especifico del título para que aplique a todas sus variantes.';
     }
 }
 </script>

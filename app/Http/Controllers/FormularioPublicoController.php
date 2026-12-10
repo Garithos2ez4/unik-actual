@@ -277,10 +277,19 @@ class FormularioPublicoController extends Controller
 
                         $puedeRecibir = isset($restriccion['recibe'])
                             && is_array($restriccion['recibe'])
-                            && !empty($restriccion['recibe'])
                             && isset($restriccion['recibe']['hasta']);
 
-                        return $puedeRecibir;
+                        if ($puedeRecibir) {
+                            return true;
+                        }
+
+                        $puedeEnviar = isset($restriccion['envia'])
+                            && is_array($restriccion['envia'])
+                            && isset($restriccion['envia']['hasta']);
+                        $tieneTipo = !empty(trim((string) ($restriccion['tipo_agencia'] ?? '')));
+
+                        // Solo ocultar cuando está confirmado como terminal de solo envío; si viene sin categoría ni límites, permitir.
+                        return !($puedeEnviar || $tieneTipo);
                     })->values();
                 }
             } catch (\Exception $e) {

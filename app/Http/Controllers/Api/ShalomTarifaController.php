@@ -227,28 +227,31 @@ class ShalomTarifaController extends Controller
      * Obtiene las restricciones de categorías por terminal desde Shalom
      * Cachea el resultado en un archivo JSON local por 24 horas
      */
-    public function getRestricciones()
+    public function getRestricciones(?Request $request = null, bool $forceRefresh = false)
     {
         $cachePath = storage_path('app/shalom_restricciones.json');
         $cacheMaxAge = 86400; // 24 horas
+        $force = $forceRefresh || ($request && $request->boolean('refresh', false));
 
-        if (file_exists($cachePath) && (time() - filemtime($cachePath)) < $cacheMaxAge) {
+        if (!$force && file_exists($cachePath) && (time() - filemtime($cachePath)) < $cacheMaxAge) {
             $cached = json_decode(file_get_contents($cachePath), true);
             if ($cached && isset($cached['data'])) {
-                return response()->json(['success' => true, 'data' => $cached['data']]);
+                return response()->json(['success' => true, 'data' => $cached['data'], 'from_cache' => true]);
             }
         }
 
         try {
-            $session = $this->getProShalomSession();
-            $path = '/envia_ya/service_order/restricciones-categorias';
-            $headers = $this->buildSignedHeaders('GET', $path, $session);
-
             $ch2 = curl_init();
-            curl_setopt($ch2, CURLOPT_URL, 'https://pro.shalom.pe' . $path);
+            curl_setopt($ch2, CURLOPT_URL, 'https://pro.shalom.pe/api/v1/envia_ya/service_order/restricciones-categorias');
             curl_setopt($ch2, CURLOPT_RETURNTRANSFER, 1);
-            curl_setopt($ch2, CURLOPT_HTTPHEADER, $headers);
-            curl_setopt($ch2, CURLOPT_COOKIE, $session['cookieString']);
+            curl_setopt($ch2, CURLOPT_TIMEOUT, 20);
+            curl_setopt($ch2, CURLOPT_HTTPHEADER, [
+                'Accept: application/json',
+                'X-Requested-With: XMLHttpRequest',
+                'Origin: https://pro.shalom.pe',
+                'Referer: https://pro.shalom.pe/',
+                'User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
+            ]);
             curl_setopt($ch2, CURLOPT_SSL_VERIFYPEER, false);
 
             $res2 = curl_exec($ch2);
@@ -256,15 +259,28 @@ class ShalomTarifaController extends Controller
             curl_close($ch2);
 
             if ($httpcode == 200) {
-                $json = $this->decodeProShalomResponse((string)$res2, $session['responseKey']);
+                $json = $this->decodeProShalomResponse((string) $res2, 'F9XKLGh8dsvoXASZnYwU9qX2OCVM5nkVFJDkMxyjNEY=');
 
-                if (isset($json['valor']) && $json['valor'] === true && isset($json['data'])) {
+                $restricciones = null;
+                if (isset($json['data']['valor']) && $json['data']['valor'] === true && isset($json['data']['data']) && is_array($json['data']['data'])) {
+                    $restricciones = $json['data']['data'];
+                } elseif (isset($json['valor']) && $json['valor'] === true && isset($json['data']) && is_array($json['data'])) {
+                    $restricciones = $json['data'];
+                }
+
+                if (!empty($restricciones)) {
+                    $cachedAt = now()->toDateTimeString();
                     file_put_contents($cachePath, json_encode([
-                        'data' => $json['data'],
-                        'cached_at' => now()->toDateTimeString()
+                        'data' => $restricciones,
+                        'cached_at' => $cachedAt
                     ]));
 
-                    return response()->json(['success' => true, 'data' => $json['data']]);
+                    return response()->json([
+                        'success' => true,
+                        'data' => $restricciones,
+                        'refreshed' => true,
+                        'cached_at' => $cachedAt,
+                    ]);
                 }
             }
 

@@ -250,7 +250,7 @@ class EgresoProductoService implements EgresoProductoServiceInterface
                 $producto = $details->RegistroProducto->DetalleComprobante->Producto ?? null;
                 if ($producto && isset($producto->precioDolar) && $producto->precioDolar > 0) {
                     $tasaCambio = \App\Models\Precios\Calculadora::first()?->tasaCambio ?? 1;
-                    $fallbackPrecio = $producto->precioDolar * $tasaCambio;
+                    $fallbackPrecio = round((float) $producto->precioDolar * (float) $tasaCambio, 2);
                 }
             }
 
@@ -282,8 +282,8 @@ class EgresoProductoService implements EgresoProductoServiceInterface
                 'nombrePlataforma'  => $nombrePlataforma,
                 'cuenta'            => $nombreCuenta,
                 'imagenPublicacion' => $details->Publicacion ? asset('storage/' . $details->Publicacion->CuentasPlataforma->Plataforma->imagenPlataforma) : null,
-                'precioVenta'       => $fallbackPrecio,
-                'precioCosto'       => $details->RegistroProducto->DetalleComprobante->precioCompra ?? 0,
+                'precioVenta'       => round((float) $fallbackPrecio, 2),
+                'precioCosto'       => round((float) ($details->RegistroProducto->DetalleComprobante->precioCompra ?? 0), 2),
                 'hasDetalleVenta'   => $detalleVenta !== null,
                 'isLaptopOrAio'     => $isLaptopOrAioAjax,
             ];

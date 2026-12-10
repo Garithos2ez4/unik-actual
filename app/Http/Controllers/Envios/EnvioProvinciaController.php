@@ -116,6 +116,8 @@ class EnvioProvinciaController extends Controller
             $data['idUser'] = $this->headerService->getModelUser()->idUser;
             $data['fecha_envio'] = resolver_fecha_envio();
             $data['pago_destino'] = $request->has('pago_destino') ? 1 : 0;
+            $dj = trim((string) $request->input('declaracion_jurada', ''));
+            $data['declaracion_jurada'] = in_array($dj, EnvioProvincia::DECLARACIONES_JURADAS_SHALOM, true) ? $dj : null;
             $productos = $request->input('productos', []);
 
             // Custom validation for idSubAgencia
@@ -183,6 +185,8 @@ class EnvioProvinciaController extends Controller
         try {
             $data = $request->all();
             $data['pago_destino'] = $request->has('pago_destino') ? 1 : 0;
+            $dj = trim((string) $request->input('declaracion_jurada', ''));
+            $data['declaracion_jurada'] = in_array($dj, EnvioProvincia::DECLARACIONES_JURADAS_SHALOM, true) ? $dj : null;
             $productos = $request->input('productos', []);
 
             // Custom validation for idSubAgencia

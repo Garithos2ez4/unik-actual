@@ -93,7 +93,7 @@
                         $producto = $egreso->RegistroProducto->DetalleComprobante->Producto ?? null;
                         if ($producto && isset($producto->precioDolar) && $producto->precioDolar > 0) {
                         $tasaCambio = \App\Models\Precios\Calculadora::first()?->tasaCambio ?? 1;
-                        $fallbackPrecio = $producto->precioDolar * $tasaCambio;
+                        $fallbackPrecio = round((float) $producto->precioDolar * (float) $tasaCambio, 2);
                         }
                         }
 
@@ -116,8 +116,8 @@
                         'sku' => $egreso->Publicacion ? $egreso->Publicacion->sku : null,
                         'numeroOrden' => $egreso->numeroOrden,
                         'imagenPublicacion' => $egreso->Publicacion ? asset('storage/'.$egreso->Publicacion->CuentasPlataforma->Plataforma->imagenPlataforma) : null,
-                        'precioVenta' => $fallbackPrecio,
-                        'precioCosto' => $egreso->RegistroProducto->DetalleComprobante->precioCompra ?? 0,
+                        'precioVenta' => round((float) $fallbackPrecio, 2),
+                        'precioCosto' => round((float) ($egreso->RegistroProducto->DetalleComprobante->precioCompra ?? 0), 2),
                         'hasDetalleVenta' => $detalleVenta !== null,
                         'isLaptopOrAio' => $isLaptopOrAio
                         ];

@@ -35,11 +35,8 @@ class SyncStockCommand extends Command
 
         $idProducto = $this->option('producto');
 
-        $query = Producto::query()
-            ->where(function ($q) {
-                $q->where('estadoProductoWeb', '!=', 'DESCONTINUADO')
-                    ->orWhereNull('estadoProductoWeb');
-            });
+        // Incluye también DESCONTINUADO: un producto descontinuado puede arrastrar stock fantasma en Inventario
+        $query = Producto::query();
 
         if ($idProducto) {
             $query->where('idProducto', $idProducto);

@@ -226,6 +226,7 @@ Route::middleware(['validate.session'])->group(function () {
     Route::post('/producto/crear-padre', [ProductoController::class, 'crearProductoPadre'])->name('producto.crear_padre');
     Route::post('/producto/{id}/convertir-en-padre', [ProductoController::class, 'convertirEnPadre'])->name('producto.convertir_en_padre');
     Route::post('/producto/{id}/vincular-variante', [ProductoController::class, 'vincularVariante'])->name('producto.vincular_variante');
+    Route::post('/producto/{id}/crear-variante-configuracion', [ProductoController::class, 'crearVarianteConfiguracion'])->name('producto.crear_variante_configuracion');
     Route::post('/producto/{id}/desvincular-variante', [ProductoController::class, 'desvincularVariante'])->name('producto.desvincular_variante');
 
     // Template Falabella pre-llenado

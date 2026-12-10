@@ -41,6 +41,11 @@ class ProductoResource extends JsonResource
             'slugProducto' => $this->slugProducto,
             'es_padre' => (bool) $this->es_padre,
             'idProductoPadre' => $this->idProductoPadre,
+            'tipo_variante' => $this->DetalleProducto?->tipo_variante,
+            'valor_variante' => $this->DetalleProducto?->valor_variante,
+            'codigo_color_hex' => $this->DetalleProducto?->codigo_color_hex,
+            'variante_ram' => $this->VarianteConfig?->ram,
+            'variante_almacenamiento' => $this->VarianteConfig?->almacenamiento,
         ];
     }
 }

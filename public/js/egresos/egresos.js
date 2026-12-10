@@ -246,12 +246,16 @@ function viewModalEgreso(json) {
 
     let editPrecioInput = document.getElementById('modal-egreso-edit-precio');
     if (editPrecioInput) {
-        editPrecioInput.value = json.precioVenta !== undefined ? json.precioVenta : '';
+        editPrecioInput.value = (json.precioVenta !== undefined && json.precioVenta !== null && json.precioVenta !== '' && !isNaN(parseFloat(json.precioVenta)))
+            ? parseFloat(json.precioVenta).toFixed(2)
+            : '';
     }
 
     let editPrecioCostoInput = document.getElementById('modal-egreso-edit-precio-costo');
     if (editPrecioCostoInput) {
-        editPrecioCostoInput.value = json.precioCosto !== undefined ? json.precioCosto : '';
+        editPrecioCostoInput.value = (json.precioCosto !== undefined && json.precioCosto !== null && json.precioCosto !== '' && !isNaN(parseFloat(json.precioCosto)))
+            ? parseFloat(json.precioCosto).toFixed(2)
+            : '';
     }
 
     let upgradeSection = document.getElementById('container-upgrade-section');
@@ -314,9 +318,18 @@ function formDetailEgreso(transaction) {
     let formEgreso = document.getElementById('form-detail-egreso');
     let hiddenTransaction = document.getElementById('modal-egreso-transaccion');
 
-    if (transaction === 'devolucion' && !formEgreso.checkValidity()) {
-        formEgreso.reportValidity();
-        return;
+    if (transaction === 'devolucion') {
+        const containerEditPrecio = document.getElementById('container-edit-precio');
+        const inputFechaDev = document.getElementById('modal-egreso-fecha-devolucion');
+        const inputObsDev = document.getElementById('modal-egreso-observacion');
+
+        if (containerEditPrecio && containerEditPrecio.classList.contains('d-none')) {
+            if (inputFechaDev && !inputFechaDev.reportValidity()) return;
+            if (inputObsDev && !inputObsDev.reportValidity()) return;
+        } else if (!formEgreso.checkValidity()) {
+            formEgreso.reportValidity();
+            return;
+        }
     }
 
     if (transaction === 'append') {

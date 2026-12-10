@@ -57,15 +57,31 @@
                                     <br>
                                     <span class="text-muted" style="font-size: 0.75rem;">Mini Código: {{$pro->idProducto}}</span>
                                     @if($pro->es_padre)
+                                        @php
+                                            $tipoPadreLista = optional($pro->DetalleProducto)->tipo_variante ?: 'COLOR';
+                                        @endphp
                                         <span class="badge bg-primary-subtle text-primary border border-primary-subtle ms-1" style="font-size: 0.68rem;">
-                                            <i class="bi bi-diagram-3-fill me-1"></i>Base ({{ $pro->variantes->count() }} var.)
+                                            <i class="bi {{ $tipoPadreLista === 'CONFIGURACION' ? 'bi-cpu-fill' : 'bi-diagram-3-fill' }} me-1"></i>Base ({{ $pro->variantes->count() }} {{ $tipoPadreLista === 'CONFIGURACION' ? 'conf.' : 'var.' }})
                                         </span>
                                     @elseif($pro->idProductoPadre)
+                                        @php
+                                            $detVarLista = $pro->DetalleProducto;
+                                            $cfgVarLista = $pro->VarianteConfig;
+                                            $esConfigLista = optional($detVarLista)->tipo_variante === 'CONFIGURACION';
+                                            $labelConfigLista = trim(implode(' / ', array_filter([
+                                                optional($cfgVarLista)->ram,
+                                                optional($cfgVarLista)->almacenamiento,
+                                            ]))) ?: (optional($detVarLista)->valor_variante ?: 'Variante');
+                                        @endphp
                                         <span class="badge bg-light text-dark border ms-1" style="font-size: 0.68rem;">
-                                            @if(optional($pro->DetalleProducto)->codigo_color_hex)
-                                                <i class="bi bi-circle-fill me-1" style="color: {{ $pro->DetalleProducto->codigo_color_hex }};"></i>
+                                            @if($esConfigLista)
+                                                <i class="bi bi-cpu me-1 text-primary"></i>{{ $labelConfigLista }}
+                                            @else
+                                                @if(optional($detVarLista)->codigo_color_hex)
+                                                    <i class="bi bi-circle-fill me-1" style="color: {{ $detVarLista->codigo_color_hex }};"></i>
+                                                @endif
+                                                {{ optional($detVarLista)->valor_variante ?: 'Variante' }}
                                             @endif
-                                            {{ optional($pro->DetalleProducto)->valor_variante ?: 'Variante' }}
                                         </span>
                                     @endif
                                 </div>

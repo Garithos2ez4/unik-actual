@@ -16,6 +16,8 @@ use Illuminate\Support\Str;
 
 class Producto extends Model
 {
+    public const GRUPOS_CONFIGURABLES_RAM_SSD = [1, 2, 3, 7, 8, 9, 10, 215];
+
     public $timestamps = false;
 
     protected $table = 'Producto';
@@ -262,6 +264,132 @@ class Producto extends Model
     public function DetalleProducto()
     {
         return $this->hasOne(DetalleProducto::class, 'idProducto', 'idProducto');
+    }
+
+    public function VarianteConfig()
+    {
+        return $this->hasOne(ProductoVarianteConfig::class, 'idProducto', 'idProducto');
+    }
+
+    public function esConfigurableRamSsd(): bool
+    {
+        return in_array((int) $this->idGrupo, self::GRUPOS_CONFIGURABLES_RAM_SSD, true);
+    }
+
+    /**
+     * Limpia especificaciones de RAM y almacenamiento del título de un Contenedor Padre
+     * preservando procesador, frecuencias (ej. 4.6G / 5.3GHz) y VRAM de tarjetas de video (ej. RTX 5050 8GB).
+     */
+    public static function limpiarTituloConfiguracion(?string $titulo): string
+    {
+        $original = trim((string) $titulo);
+        if ($original === '') {
+            return '';
+        }
+
+        $placeholders = [];
+        $proteger = function (string $texto, string $patron) use (&$placeholders): string {
+            return (string) preg_replace_callback($patron, function ($m) use (&$placeholders) {
+                $key = '__GPUVRAM' . count($placeholders) . '__';
+                $placeholders[$key] = $m[0];
+                return $key;
+            }, $texto);
+        };
+
+        $limpio = $original;
+
+        // 1. Proteger VRAM de tarjetas de video dedicadas (sin capturar "16GB RAM" tras una RTX)
+        $limpio = $proteger(
+            $limpio,
+            '/(?:(?:GeForce|NVIDIA|AMD|Radeon|Intel\s+Arc|Quadro)\s+)?(?:RTX|GTX|RX|ARC|MX)\s*[A-Z]?\d{3,4}(?:\s*(?:Ti|Super|XT|XTX|M|Max-Q|Pro))?\s+(?:de\s+)?\d+\s*GB(?:\s+GDDR\d+[A-Z]?)?(?!\s*(?:DE\s+)?(?:RAM|MEMORIA|(?:LP)?DDR\d))/i'
+        );
+        $limpio = $proteger(
+            $limpio,
+            '/(?:VIDEO|VRAM|GR[ÁA]FICA)\s+(?:DEDICAD[AO]\s+)?\d+\s*GB(?:\s+GDDR\d+[A-Z]?)?/i'
+        );
+        $limpio = $proteger(
+            $limpio,
+            '/(?<![\d.])\d+\s*GB\s+GDDR\d+[A-Z]?\b/i'
+        );
+
+        // 2. Eliminar combinaciones entre paréntesis ej: (16GB RAM / 1TB SSD) o (8GB/512GB)
+        $limpio = (string) preg_replace(
+            '/\(\s*\d+\s*(?:GB|G)\s*(?:RAM\s*)?(?:\/|\+|-)\s*\d+\s*(?:GB|G|TB)\s*(?:SSD|NVME|HDD|M\.2)?\s*\)/i',
+            '',
+            $limpio
+        );
+
+        // 3. Pares abreviados tipo /8/512/ o 8/512
+        $limpio = (string) preg_replace(
+            '/(?<=^|[\s\/,-])(?:4|6|8|12|16|24|32|48|64)\s*\/\s*(?:128|240|250|256|480|500|512|1000|1024|2000|2048)(?=$|[\s\/,-])/i',
+            '',
+            $limpio
+        );
+
+        // 4. RAM explícita (16GB DDR5-5600MHZ, 8G DDR5, 32GB LPDDR5x, 8GB RAM DDR4, 16GB RAM, RAM 16GB)
+        $limpio = (string) preg_replace(
+            '/(?<![\d.])\d+\s*(?:GB|G)\s*(?:DE\s+)?(?:MEMORIA\s+)?(?:RAM\s+)?(?:LP)?DDR\d[A-Z]?(?:-\d+\s*(?:MHZ|MT\/S))?\b/i',
+            '',
+            $limpio
+        );
+        $limpio = (string) preg_replace(
+            '/(?<![\d.])\d+\s*(?:GB|G)\s*(?:DE\s+)?(?:MEMORIA\s+)?RAM\b/i',
+            '',
+            $limpio
+        );
+        $limpio = (string) preg_replace(
+            '/\b(?:MEMORIA\s+)?RAM\s*:?\s*\d+\s*(?:GB|G)(?:\s+(?:LP)?DDR\d[A-Z]?)?\b/i',
+            '',
+            $limpio
+        );
+
+        // 5. Almacenamiento explícito (1 TB SSD M.2, 512G SSD, 2TBSSD, 500GB SSD M.2, 1TB NVMe, SSD 512GB)
+        $limpio = (string) preg_replace(
+            '/(?<![\d.])\d+(?:\.\d+)?\s*(?:TB|GB|G)\s*(?:SSD|NVME|HDD|EMMC|UFS)(?:\s+(?:M\.2|PCIE|NVME|SATA|GEN\s*\d))*\b/i',
+            '',
+            $limpio
+        );
+        $limpio = (string) preg_replace(
+            '/\b(?:SSD|NVME|HDD|DISCO\s+DURO|ALMACENAMIENTO)\s*:?\s*\d+(?:\.\d+)?\s*(?:TB|GB|G)(?:\s+(?:M\.2|PCIE|NVME|SATA))*\b/i',
+            '',
+            $limpio
+        );
+
+        // 6. Capacidades de almacenamiento y RAM sueltas (sin tocar frecuencias GHz/G o números decimales)
+        $limpio = (string) preg_replace('/(?<![\d.])(?:1|2|4|8)\s*TB\b/i', '', $limpio);
+        $limpio = (string) preg_replace('/(?<![\d.])(?:128|240|250|256|480|500|512)\s*(?:GB|G)\b/i', '', $limpio);
+        $limpio = (string) preg_replace('/(?<![\d.])(?:4|6|8|12|16|24|32|48|64|96)\s*(?:GB|G)\b(?!\s*(?:HZ|GHZ))/i', '', $limpio);
+
+        // 7. Restaurar placeholders de VRAM GPU
+        if (!empty($placeholders)) {
+            $limpio = strtr($limpio, $placeholders);
+        }
+
+        // 8. Limpiar separadores sobrantes y espacios múltiples
+        $limpio = (string) preg_replace('/\(\s*\)/', '', $limpio);
+        $limpio = (string) preg_replace('/\s*\/\s*(?:\/\s*)+/', '/', $limpio);
+        $limpio = (string) preg_replace('/\s*,\s*(?:,\s*)+/', ', ', $limpio);
+        $limpio = (string) preg_replace('/\s*,\s*\/\s*|\s*\/\s*,\s*/', ', ', $limpio);
+        $limpio = (string) preg_replace('/\s{2,}/', ' ', $limpio);
+        $limpio = trim($limpio, " \t\n\r\0\x0B/-,");
+
+        return $limpio !== '' ? $limpio : $original;
+    }
+
+    public static function tituloContieneRamOAlmacenamiento(?string $titulo): bool
+    {
+        $original = trim((string) $titulo);
+        if ($original === '') {
+            return false;
+        }
+
+        $normalizar = static function (string $s): string {
+            $s = mb_strtolower($s);
+            $s = (string) preg_replace('/[\s\/,\-\(\)]+/', '', $s);
+            return $s;
+        };
+
+        return $normalizar(self::limpiarTituloConfiguracion($original)) !== $normalizar($original);
     }
 
     public function HistorialPrecioTienda()

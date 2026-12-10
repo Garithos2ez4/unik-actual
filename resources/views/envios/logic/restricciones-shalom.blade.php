@@ -43,6 +43,22 @@
         return null;
     }
 
+    // Clasifica el estado de recepción de una terminal Shalom:
+    // CON_LIMITES: tiene recibe.hasta
+    // SOLO_ENVIO: confirmado sin recepción (tiene tipo_agencia o envia.hasta, pero no recibe.hasta)
+    // SIN_CONFIGURACION: terminal nuevo o sin datos cargados en la API (todo vacío)
+    function clasificarRestriccionShalom(restriccion) {
+        if (!restriccion) return 'SIN_CONFIGURACION';
+        const puedeRecibir = Boolean(restriccion.recibe && !Array.isArray(restriccion.recibe) && restriccion.recibe.hasta);
+        if (puedeRecibir) return 'CON_LIMITES';
+
+        const puedeEnviar = Boolean(restriccion.envia && !Array.isArray(restriccion.envia) && restriccion.envia.hasta);
+        const tieneTipo = Boolean(restriccion.tipo_agencia && String(restriccion.tipo_agencia).trim() !== '');
+        if (puedeEnviar || tieneTipo) return 'SOLO_ENVIO';
+
+        return 'SIN_CONFIGURACION';
+    }
+
     // Mostrar/Ocultar alerta de restricciones cuando cambia la subagencia
     function verificarRestriccionesShalom() {
         const selectAgencia = document.querySelector('select[name="idAgencia"]');
@@ -106,15 +122,27 @@
             return;
         }
 
-        // Verificar si la terminal puede recibir
-        const puedeRecibir = restriccion.recibe && !Array.isArray(restriccion.recibe) && restriccion.recibe.hasta;
+        const estadoRestriccion = clasificarRestriccionShalom(restriccion);
 
-        if (!puedeRecibir) {
+        if (estadoRestriccion === 'SIN_CONFIGURACION') {
+            alertaDiv.innerHTML = `
+                <div class="alert alert-info border-info d-flex align-items-center py-2 mb-0" style="font-size: 0.85rem;">
+                    <i class="bi bi-info-circle-fill me-2 fs-5"></i>
+                    <div>
+                        <strong>Terminal "${restriccion.nombre_terminal}"</strong> sin restricciones configuradas en Shalom.
+                        Se permitirá el registro sin validación de límites.
+                    </div>
+                </div>`;
+            alertaDiv.classList.remove('d-none');
+            return;
+        }
+
+        if (estadoRestriccion === 'SOLO_ENVIO') {
             alertaDiv.innerHTML = `
                 <div class="alert alert-danger border-danger d-flex align-items-center py-2 mb-0" style="font-size: 0.85rem;">
                     <i class="bi bi-x-octagon-fill me-2 fs-4 text-danger"></i>
                     <div>
-                        <strong>🚫 ${restriccion.nombre_terminal}</strong> — Esta terminal <strong>NO puede recibir paquetes</strong>.
+                        <strong>${restriccion.nombre_terminal}</strong> — Esta terminal solo realiza envíos y <strong>NO puede recibir paquetes</strong>.
                         <br><span class="text-muted">Tipo: ${restriccion.tipo_agencia || 'N/A'}</span>
                     </div>
                 </div>`;
@@ -162,14 +190,19 @@
     function validarRestriccionesAntesDeGuardar() {
         if (!restriccionActual) return true; // Sin restricción, permitir
 
-        const puedeRecibir = restriccionActual.recibe && !Array.isArray(restriccionActual.recibe) && restriccionActual.recibe.hasta;
+        const estadoRestriccion = clasificarRestriccionShalom(restriccionActual);
 
-        if (!puedeRecibir) {
+        if (estadoRestriccion === 'SIN_CONFIGURACION') {
+            return true;
+        }
+
+        if (estadoRestriccion === 'SOLO_ENVIO') {
             Swal.fire({
                 icon: 'error',
-                title: '🚫 Terminal no recibe paquetes',
-                html: `<strong>${restriccionActual.nombre_terminal}</strong> no puede recibir envíos.<br>Selecciona otra sucursal.`,
-                confirmButtonColor: '#dc3545'
+                title: 'Terminal no recibe paquetes',
+                html: `<strong>${restriccionActual.nombre_terminal}</strong> solo realiza envíos y no puede recibir paquetes.<br>Selecciona otra sucursal.`,
+                confirmButtonColor: '#dc3545',
+                confirmButtonText: 'Entendido'
             });
             return false;
         }

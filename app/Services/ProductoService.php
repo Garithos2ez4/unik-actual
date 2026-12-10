@@ -327,6 +327,8 @@ class ProductoService implements ProductoServiceInterface
                 ]
             );
 
+            \App\Models\Catalogo\ProductoVarianteConfig::where('idProducto', $idProducto)->delete();
+
             // 2. Asegurar inventario físico en 0 para todos los almacenes
             $tieneInv = \App\Models\Inventario\Inventario::where('idProducto', $idProducto)->exists();
             if ($tieneInv) {

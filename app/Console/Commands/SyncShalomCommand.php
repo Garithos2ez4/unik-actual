@@ -10,8 +10,8 @@ use App\Models\Envios\SubAgencia;
 
 class SyncShalomCommand extends Command
 {
-    protected $signature = 'sync:shalom';
-    protected $description = 'Sincroniza las agencias de Shalom hacia nuestra base de datos local.';
+    protected $signature = 'sync:shalom {--restricciones : Actualizar solo las restricciones de terminales (shalom_restricciones.json)}';
+    protected $description = 'Sincroniza las agencias y restricciones de Shalom hacia nuestra base de datos local.';
 
     /**
      * Consulta el endpoint encriptado de shalom.com.pe (/api/local/session + /api/v1/web/agencias/listar)
@@ -135,8 +135,36 @@ class SyncShalomCommand extends Command
         throw new \RuntimeException('El listado desencriptado no contiene agencias válidas.');
     }
 
+    protected function syncRestriccionesShalom(): void
+    {
+        $this->info('Consultando restricciones de terminales en pro.shalom.pe...');
+        $controller = app(\App\Http\Controllers\Api\ShalomTarifaController::class);
+        $response = $controller->getRestricciones(null, true);
+        $payload = json_decode($response->getContent(), true) ?? [];
+
+        if (!empty($payload['refreshed'])) {
+            $total = is_array($payload['data'] ?? null) ? count($payload['data']) : 0;
+            $cachedAt = $payload['cached_at'] ?? now()->toDateTimeString();
+            $this->info("¡Restricciones Shalom actualizadas en vivo! Terminales: {$total} | cached_at: {$cachedAt}");
+            return;
+        }
+
+        if (!empty($payload['success']) && !empty($payload['from_cache'])) {
+            $total = is_array($payload['data'] ?? null) ? count($payload['data']) : 0;
+            $this->warn("No se pudo refrescar en vivo; se mantiene el caché local ({$total} terminales).");
+            return;
+        }
+
+        $this->error('Error al actualizar restricciones Shalom: ' . ($payload['message'] ?? 'Respuesta inválida'));
+    }
+
     public function handle()
     {
+        if ($this->option('restricciones')) {
+            $this->syncRestriccionesShalom();
+            return;
+        }
+
         $this->info("Iniciando sincronización con Shalom...");
 
         $agencia = Agencia::where('nombre', 'SHALOM')->first();
@@ -367,5 +395,12 @@ class SyncShalomCommand extends Command
         foreach ($detalleOmitidas as $linea) {
             $this->warn("  ! Omitida: {$linea}");
         }
+
+        $this->newLine();
+        $this->syncRestriccionesShalom();
+
+
+        $this->newLine();
+        $this->syncRestriccionesShalom();
     }
 }
