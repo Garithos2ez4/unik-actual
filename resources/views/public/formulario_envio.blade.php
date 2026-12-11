@@ -151,7 +151,7 @@
                     </select>
                 </div>
                 <div class="col-12 mt-2" id="container-subagencia" style="display:none;">
-                    <label class="form-label fw-bold">Oficina / Sucursal</label>
+                    <label class="form-label fw-bold" id="label-subagencia">Oficina / Sucursal <span class="required-star">*</span></label>
                     <select name="idSubAgencia" id="select-subagencia" class="form-select" disabled>
                         <option value="">Primero elija Agencia y Distrito...</option>
                     </select>
@@ -161,7 +161,7 @@
                     <div class="form-check form-switch p-3 rounded" style="background-color: #f8f9fa; border: 1px solid #e2e8f0;">
                         <input class="form-check-input ms-0 me-2" type="checkbox" id="entrega_domicilio" name="entrega_domicilio" value="1" {{ old('entrega_domicilio') ? 'checked' : '' }}>
                         <label class="form-check-label fw-bold text-primary" for="entrega_domicilio">¿Entrega a Domicilio?</label>
-                        <small class="d-block text-muted mt-1">Si activas esta opción, se entregará en tu dirección exacta (no en agencia/sucursal).</small>
+                        <small class="d-block text-muted mt-1">Si activas esta opción, el paquete llegará primero a la oficina/sucursal seleccionada y luego será enviado a tu dirección exacta.</small>
                     </div>
                 </div>
 

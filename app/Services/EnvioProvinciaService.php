@@ -22,12 +22,14 @@ class EnvioProvinciaService implements EnvioProvinciaServiceInterface
 
             $hasAddress = isset($data['entrega_domicilio']) || isset($data['despachado']) || !empty($data['dir']) || !empty($data['ref']);
             $hasReceptor = isset($data['receptor']) && !empty($data['receptor']['nombre']) && !empty($data['receptor']['dni']);
-            
-            if ($hasAddress || $hasReceptor) {
+            $hasDeclaracion = !empty($data['idDeclaracionJurada']);
+
+            if ($hasAddress || $hasReceptor || $hasDeclaracion) {
                 $detalle = EnvioProvinciaDetalle::create([
                     'idEnvioProvincia' => $envio->idEnvioProvincia,
                     'entrega_domicilio' => $data['entrega_domicilio'] ?? 0,
                     'despachado' => $data['despachado'] ?? 0,
+                    'idDeclaracionJurada' => $data['idDeclaracionJurada'] ?? null,
                     'dir' => $data['dir'] ?? null,
                     'ref' => $data['ref'] ?? null,
                 ]);
@@ -83,13 +85,15 @@ class EnvioProvinciaService implements EnvioProvinciaServiceInterface
 
             $hasAddress = isset($data['entrega_domicilio']) || isset($data['despachado']) || !empty($data['dir']) || !empty($data['ref']);
             $hasReceptor = isset($data['receptor']) && !empty($data['receptor']['nombre']) && !empty($data['receptor']['dni']);
+            $hasDeclaracion = !empty($data['idDeclaracionJurada']);
 
-            if ($hasAddress || $hasReceptor) {
+            if ($hasAddress || $hasReceptor || $hasDeclaracion) {
                 $detalle = EnvioProvinciaDetalle::updateOrCreate(
                     ['idEnvioProvincia' => $envio->idEnvioProvincia],
                     [
                         'entrega_domicilio' => $data['entrega_domicilio'] ?? 0,
                         'despachado' => $data['despachado'] ?? 0,
+                        'idDeclaracionJurada' => $data['idDeclaracionJurada'] ?? null,
                         'dir' => $data['dir'] ?? null,
                         'ref' => $data['ref'] ?? null,
                     ]
@@ -115,6 +119,9 @@ class EnvioProvinciaService implements EnvioProvinciaServiceInterface
                     \App\Models\Envios\EnvioProvinciaReceptor::where('id_envio_provincia_detalle', $detalle->idEnvioProvinciaDetalle)->delete();
                     if ($detalle->origen !== 'FORMULARIO_PUBLICO') {
                         $detalle->delete();
+                    } else {
+                        $detalle->idDeclaracionJurada = null;
+                        $detalle->save();
                     }
                 }
             }
@@ -158,12 +165,12 @@ class EnvioProvinciaService implements EnvioProvinciaServiceInterface
 
     public function getEnvioById($id)
     {
-        return EnvioProvincia::with(['Detalle', 'Destino.Provincia.Departamento', 'Productos.Producto', 'Dimension'])->findOrFail($id);
+        return EnvioProvincia::with(['Detalle.DeclaracionJurada', 'Destino.Provincia.Departamento', 'Productos.Producto', 'Dimension'])->findOrFail($id);
     }
 
     public function getUltimoEnvioCliente($idCliente)
     {
-        return EnvioProvincia::with(['Detalle', 'Destino.Provincia.Departamento'])
+        return EnvioProvincia::with(['Detalle.DeclaracionJurada', 'Destino.Provincia.Departamento'])
             ->where('idCliente', $idCliente)
             ->orderBy('fecha_envio', 'desc')
             ->orderBy('idEnvioProvincia', 'desc')

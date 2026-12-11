@@ -1,13 +1,25 @@
+@php
+$productosInicialesEdit = $envio->Productos->map(function ($envioProd) {
+return [
+'idProducto' => (string) $envioProd->idProducto,
+'nombre' => (string) (optional($envioProd->Producto)->nombreProducto ?? ''),
+'sku' => 'SKU: ' . (optional($envioProd->Producto)->codigoProducto ?? 'N/A'),
+'cantidad' => (int) $envioProd->cantidad,
+'nota' => (string) ($envioProd->nota_producto ?? ''),
+];
+})->values();
+@endphp
 <script>
     const plataformas = @json($plataformas);
     const selectedCuenta = "{{ $envio->idCuentaPlataforma }}";
-    
+    const productosInicialesEdit = @json($productosInicialesEdit);
+
     function filterAccounts() {
         const plataformaId = document.getElementById('idPlataforma').value;
         const cuentaSelect = document.getElementById('idCuentaPlataforma');
-        
+
         cuentaSelect.innerHTML = '<option value="">Seleccione cuenta...</option>';
-        
+
         if (plataformaId) {
             const plataforma = plataformas.find(p => p.idPlataforma == plataformaId);
             const cuentas = plataforma.cuentas_plataforma || plataforma.CuentasPlataforma;
@@ -17,7 +29,7 @@
                         const option = document.createElement('option');
                         option.value = cuenta.idCuentaPlataforma;
                         option.textContent = cuenta.nombreCuenta;
-                        if(cuenta.idCuentaPlataforma == selectedCuenta) {
+                        if (cuenta.idCuentaPlataforma == selectedCuenta) {
                             option.selected = true;
                         }
                         cuentaSelect.appendChild(option);
@@ -30,7 +42,7 @@
             cuentaSelect.innerHTML = '<option value="">Primero seleccione una plataforma...</option>';
         }
     }
-    
+
     document.addEventListener('DOMContentLoaded', function() {
         filterAccounts();
     });
@@ -41,7 +53,7 @@
     const inputClienteId = document.getElementById('input-cliente-id');
     const inputClienteNombre = document.getElementById('input-cliente-nombre');
     const inputClienteTelefono = document.getElementById('input-cliente-telefono');
-    
+
     let tipoDocumentoClienteSeleccionado = "{{ optional($envio->Cliente)->idTipoDocumento }}";
 
     window.onClienteCreado = function(cliente) {
@@ -98,10 +110,10 @@
     function agregarFilaProducto(idProducto = '', nombreProducto = '', codigoProducto = '', cantidad = 1, notaProducto = '') {
         const tbody = document.getElementById('tbody-productos');
         const index = filaIndex++;
-        
+
         const tr = document.createElement('tr');
         tr.id = `fila-producto-${index}`;
-        
+
         tr.innerHTML = `
             <td>
                 <div style="position: relative">
@@ -127,7 +139,7 @@
                 <button type="button" class="btn btn-outline-danger btn-sm" onclick="eliminarFila(${index})"><i class="bi bi-trash-fill"></i></button>
             </td>
         `;
-        
+
         tbody.appendChild(tr);
         setupAutocompleteRow(index);
     }
@@ -150,7 +162,7 @@
                         data.forEach(item => {
                             const li = document.createElement('li');
                             li.className = 'list-group-item list-group-item-action cursor-pointer';
-                            
+
                             const detalle = item.detalle_comprobante || {};
                             const prod = detalle.producto || {};
                             const nombreProd = prod.nombreProducto || 'Desconocido';
@@ -189,14 +201,14 @@
                                 idInput.value = prod.idProducto;
                                 badgeName.textContent = nombreProd;
                                 badgeSku.textContent = `SKU: ${sku} | Serie: ${serial}`;
-                                
+
                                 input.style.display = 'none';
                                 badge.classList.remove('d-none');
-                                
+
                                 if (serial !== 'S/N') {
                                     notaInput.value = `S/N: ${serial}`;
                                 }
-                                
+
                                 suggestions.innerHTML = '';
                                 input.value = serial;
                             };
@@ -217,7 +229,7 @@
         const input = document.getElementById(`search-prod-${index}`);
         const badge = document.getElementById(`selected-badge-${index}`);
         const idInput = document.getElementById(`id-prod-${index}`);
-        
+
         idInput.value = '';
         input.value = '';
         input.style.display = 'block';
@@ -233,16 +245,10 @@
 
     // Agregar las filas existentes precargadas desde PHP
     document.addEventListener("DOMContentLoaded", function() {
-        @foreach($envio->Productos as $envioProd)
-            agregarFilaProducto(
-                "{{ $envioProd->idProducto }}",
-                "{{ $envioProd->Producto->nombreProducto }}",
-                "SKU: {{ $envioProd->Producto->codigoProducto ?? 'N/A' }}",
-                {{ $envioProd->cantidad }},
-                "{{ $envioProd->nota_producto }}"
-            );
-        @endforeach
-        
+        productosInicialesEdit.forEach(function(p) {
+            agregarFilaProducto(p.idProducto, p.nombre, p.sku, p.cantidad, p.nota);
+        });
+
         // Si no hay productos guardados, iniciamos con una fila en blanco
         if (filaIndex === 0) {
             agregarFilaProducto();
@@ -260,7 +266,7 @@
         const serials = [];
         let hasDuplicate = false;
         let duplicateSerial = '';
-        
+
         const notaInputs = document.querySelectorAll('input[name^="productos"][name$="[nota_producto]"]');
         notaInputs.forEach(input => {
             const val = input.value.trim();
@@ -276,11 +282,30 @@
                 }
             }
         });
-        
+
         if (hasDuplicate) {
             e.preventDefault();
             alert(`Error: El número de serie "${duplicateSerial}" está duplicado en los productos a enviar.`);
             return false;
+        }
+
+        // Validar Declaración Jurada obligatoria para Shalom
+        const selectAgenciaSubmit = document.querySelector('select[name="idAgencia"]');
+        const optAgenciaSubmit = selectAgenciaSubmit && selectAgenciaSubmit.selectedIndex >= 0 ? selectAgenciaSubmit.options[selectAgenciaSubmit.selectedIndex] : null;
+        const nombreAgenciaSubmit = optAgenciaSubmit ? optAgenciaSubmit.text.trim().toUpperCase() : '';
+        if (nombreAgenciaSubmit === 'SHALOM') {
+            const selectDj = document.getElementById('select_declaracion_jurada');
+            if (selectDj && !selectDj.value) {
+                e.preventDefault();
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Declaración Jurada requerida',
+                    text: 'Para envíos por Shalom debes seleccionar una Declaración Jurada.',
+                    confirmButtonColor: '#dc3545'
+                });
+                selectDj.focus();
+                return false;
+            }
         }
 
         // Validar Shalom si está habilitado
@@ -347,10 +372,10 @@
     function cargarProvincias(idDepartamento) {
         const selectProvincia = document.getElementById('select-provincia');
         const selectDestino = document.getElementById('select-destino');
-        
+
         selectDestino.innerHTML = '<option value="">Primero elija provincia...</option>';
         selectDestino.disabled = true;
-        
+
         if (idDepartamento) {
             selectProvincia.innerHTML = '<option value="">Cargando...</option>';
             selectProvincia.disabled = true;
@@ -376,7 +401,7 @@
 
     function cargarDestinos(idProvincia) {
         const selectDestino = document.getElementById('select-destino');
-        
+
         if (idProvincia) {
             selectDestino.innerHTML = '<option value="">Cargando...</option>';
             selectDestino.disabled = true;
@@ -409,7 +434,7 @@
             document.getElementById('input_ancho').value = '';
             document.getElementById('input_alto').value = '';
             document.getElementById('input_peso').value = '';
-            
+
             const inputs = [
                 document.getElementById('input_peso'),
                 document.getElementById('input_largo'),
@@ -426,7 +451,7 @@
             document.getElementById('input_ancho').value = selectedOption.getAttribute('data-w');
             document.getElementById('input_alto').value = selectedOption.getAttribute('data-h');
             document.getElementById('input_peso').value = selectedOption.getAttribute('data-wt');
-            
+
             const inputs = [
                 document.getElementById('input_peso'),
                 document.getElementById('input_largo'),
@@ -444,11 +469,13 @@
         const selectAgencia = document.querySelector('select[name="idAgencia"]');
         const selectDestino = document.getElementById('select-destino');
         const selectSubAgencia = document.getElementById('select-subagencia');
-        
+
         const idAgencia = selectAgencia ? selectAgencia.value : '';
         const idDestino = selectDestino ? selectDestino.value : '';
         const selectedOption = selectAgencia.options[selectAgencia.selectedIndex];
         const nombreAgencia = selectedOption ? selectedOption.text.trim().toUpperCase() : '';
+
+        toggleDeclaracionJuradaShalom();
 
         // Mostrar/Ocultar seccion de medidas si es Shalom u Olva
         const seccionMedidas = document.getElementById('seccion_medidas_caja');
@@ -464,7 +491,7 @@
                 }
             }
         }
-        
+
         if (idAgencia && idDestino) {
             selectSubAgencia.innerHTML = '<option value="">Cargando oficinas...</option>';
             selectSubAgencia.disabled = true;
@@ -555,10 +582,31 @@
         }
     }
 
+    function toggleDeclaracionJuradaShalom() {
+        const container = document.getElementById('container_declaracion_jurada');
+        const selectDj = document.getElementById('select_declaracion_jurada');
+        const selectAgencia = document.querySelector('select[name="idAgencia"]');
+        if (!container || !selectDj || !selectAgencia) return;
+
+        const selectedOption = selectAgencia.selectedIndex >= 0 ? selectAgencia.options[selectAgencia.selectedIndex] : null;
+        const nombreAgencia = selectedOption ? selectedOption.text.trim().toUpperCase() : '';
+        const esShalom = nombreAgencia === 'SHALOM';
+
+        container.classList.toggle('d-none', !esShalom);
+        selectDj.disabled = !esShalom;
+        selectDj.required = esShalom;
+        if (!esShalom) {
+            selectDj.value = '';
+        }
+    }
+
     // Escuchar cambio de agencia
     const selAgencia = document.querySelector('select[name="idAgencia"]');
-    if(selAgencia) {
-        selAgencia.addEventListener('change', toggleSeccionReceptorInterno);
+    if (selAgencia) {
+        selAgencia.addEventListener('change', function() {
+            toggleSeccionReceptorInterno();
+            toggleDeclaracionJuradaShalom();
+        });
     }
 
     const chkDomicilioEdit = document.getElementById('entrega_domicilio');
@@ -574,21 +622,22 @@
             }
         });
     }
-    
+
     // Llamar toggle e inicializaciones al inicio para mostrar correctamente
     document.addEventListener('DOMContentLoaded', function() {
         toggleSeccionReceptorInterno();
+        toggleDeclaracionJuradaShalom();
 
         const selectAgencia = document.querySelector('select[name="idAgencia"]');
         if (selectAgencia && selectAgencia.selectedIndex >= 0) {
             const selectedOption = selectAgencia.options[selectAgencia.selectedIndex];
             const nombreAgencia = selectedOption ? selectedOption.text.trim().toUpperCase() : '';
             const idAgencia = selectAgencia.value;
-            
+
             if (nombreAgencia === 'SHALOM' || nombreAgencia === 'OLVA') {
                 const seccionMedidas = document.getElementById('seccion_medidas_caja');
                 if (seccionMedidas) seccionMedidas.classList.remove('d-none');
-                
+
                 const selectCaja = document.getElementById('tipo_caja_select');
                 if (selectCaja) {
                     const options = selectCaja.querySelectorAll('option[data-agencia]');

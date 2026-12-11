@@ -351,7 +351,7 @@
                                                 const nombreTerminal = partes[partes.length - 1];
                                                 selSub.innerHTML += `<option value="${s.idSubAgencia}">${nombreTerminal} - ${s.direccion}</option>`;
                                             });
-                                            if (env.idSubAgencia && env.entrega_domicilio != 1) {
+                                            if (env.idSubAgencia) {
                                                 selSub.value = env.idSubAgencia;
                                             }
                                             actualizarModoEntrega();
@@ -447,15 +447,15 @@
             } else if (inputDir) {
                 inputDir.style.borderColor = '';
             }
-            if (selectSub) selectSub.style.borderColor = '';
-        } else {
-            if (inputDir) inputDir.style.borderColor = '';
-            if (selectSub && selectSub.required && (!selectSub.value || selectSub.value === '')) {
-                faltantes.push('Oficina / Sucursal');
-                selectSub.style.borderColor = '#ef4444';
-            } else if (selectSub) {
-                selectSub.style.borderColor = '';
-            }
+        } else if (inputDir) {
+            inputDir.style.borderColor = '';
+        }
+
+        if (selectSub && selectSub.required && (!selectSub.value || selectSub.value === '')) {
+            faltantes.push(esDomicilio ? 'Oficina / Sucursal de llegada' : 'Oficina / Sucursal');
+            selectSub.style.borderColor = '#ef4444';
+        } else if (selectSub) {
+            selectSub.style.borderColor = '';
         }
 
         if (faltantes.length > 0) {
@@ -564,23 +564,35 @@
         const esDomicilio = chkDomicilio && chkDomicilio.checked;
         const containerSub = document.getElementById('container-subagencia');
         const selectSub = document.getElementById('select-subagencia');
+        const labelSub = document.getElementById('label-subagencia');
         const containerDom = document.getElementById('container-domicilio');
         const inputDir = document.getElementById('input-dir');
         const inputRef = document.getElementById('input-ref');
 
-        if (esDomicilio) {
-            // Entrega a domicilio: ocultar y limpiar oficina/sucursal
+        if (labelSub) {
+            labelSub.innerHTML = (esDomicilio ? 'Oficina / Sucursal de llegada' : 'Oficina / Sucursal') + ' <span class="required-star">*</span>';
+        }
+
+        // Mostrar oficina/sucursal siempre que haya opciones cargadas para esta agencia y destino
+        // (tanto para recojo en agencia como para entrega a domicilio)
+        const tieneOficinas = selectSub && selectSub.options && selectSub.options.length > 1;
+        if (tieneOficinas) {
+            if (containerSub) containerSub.style.display = 'block';
+            selectSub.disabled = false;
+            selectSub.required = true;
+        } else {
             if (containerSub) containerSub.style.display = 'none';
             if (selectSub) {
-                selectSub.value = '';
                 selectSub.disabled = true;
                 selectSub.required = false;
                 selectSub.style.borderColor = '';
             }
+        }
+
+        if (esDomicilio) {
             if (containerDom) containerDom.style.display = 'block';
             if (inputDir) inputDir.required = true;
         } else {
-            // Recojo en agencia: ocultar y limpiar dirección a domicilio
             if (containerDom) containerDom.style.display = 'none';
             if (inputDir) {
                 inputDir.value = '';
@@ -588,20 +600,6 @@
                 inputDir.style.borderColor = '';
             }
             if (inputRef) inputRef.value = '';
-
-            // Mostrar oficina/sucursal solo si hay opciones cargadas para esta agencia y destino
-            const tieneOficinas = selectSub && selectSub.options && selectSub.options.length > 1;
-            if (tieneOficinas) {
-                if (containerSub) containerSub.style.display = 'block';
-                selectSub.disabled = false;
-                selectSub.required = true;
-            } else {
-                if (containerSub) containerSub.style.display = 'none';
-                if (selectSub) {
-                    selectSub.disabled = true;
-                    selectSub.required = false;
-                }
-            }
         }
     }
 

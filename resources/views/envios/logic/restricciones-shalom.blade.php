@@ -273,6 +273,18 @@
         const nombreAgencia = selectedAgencia ? selectedAgencia.text.trim().toUpperCase() : '';
 
         if (nombreAgencia === 'SHALOM') {
+            const selectDj = document.getElementById('select_declaracion_jurada');
+            if (selectDj && !selectDj.value) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Declaración Jurada requerida',
+                    text: 'Para envíos por Shalom debes seleccionar una Declaración Jurada.',
+                    confirmButtonColor: '#dc3545'
+                });
+                selectDj.focus();
+                return;
+            }
+
             // Validar dimensiones máximas (1.5m)
             const MAX_DIM = 1.5;
             const largo = parseFloat(document.getElementById('input_largo')?.value) || 0;

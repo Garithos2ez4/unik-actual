@@ -115,20 +115,19 @@ class FormularioPublicoController extends Controller
 
         $esDomicilio = $request->boolean('entrega_domicilio');
 
-        if ($esDomicilio) {
-            if (trim((string) $request->dir) === '') {
-                return back()->withErrors(['dir' => 'Para entrega a domicilio debes ingresar tu dirección exacta.'])->withInput();
-            }
-        } else {
-            // Custom validation for idSubAgencia (solo cuando es recojo en agencia, nunca junto con domicilio)
-            $agencyHasBranches = \App\Models\Envios\SubAgencia::where('idAgencia', $request->idAgencia)
-                ->where('idDestino', $request->idDestino)
-                ->where('estado', 1)
-                ->exists();
+        if ($esDomicilio && trim((string) $request->dir) === '') {
+            return back()->withErrors(['dir' => 'Para entrega a domicilio debes ingresar tu dirección exacta.'])->withInput();
+        }
 
-            if ($agencyHasBranches && empty($request->idSubAgencia)) {
-                return back()->withErrors(['idSubAgencia' => 'Esta agencia requiere seleccionar una oficina/sucursal de destino válida.'])->withInput();
-            }
+        // Validar idSubAgencia siempre que la agencia tenga oficinas activas en ese destino
+        // (también para entrega a domicilio, pues el paquete llega primero a esa oficina/sucursal)
+        $agencyHasBranches = \App\Models\Envios\SubAgencia::where('idAgencia', $request->idAgencia)
+            ->where('idDestino', $request->idDestino)
+            ->where('estado', 1)
+            ->exists();
+
+        if ($agencyHasBranches && empty($request->idSubAgencia)) {
+            return back()->withErrors(['idSubAgencia' => 'Esta agencia requiere seleccionar una oficina/sucursal de llegada válida.'])->withInput();
         }
 
         $tipoDoc = (int)$request->idTipoDocumento;
@@ -171,13 +170,13 @@ class FormularioPublicoController extends Controller
         }
 
         // Crear el envío definitivo con fecha correcta (respeta corte de 5pm del momento de creación del link)
-        // Regla excluyente: si es entrega a domicilio, idSubAgencia debe ser null; si es recojo en agencia, dir/ref van vacíos.
+        // La oficina/sucursal (idSubAgencia) se guarda también en entrega a domicilio (oficina de llegada); dir/ref solo cuando es domicilio.
         $envio = EnvioProvincia::create([
             'idUser'      => $solicitud->idUser,
             'idCliente'   => $cliente->idCliente,
             'idDestino'   => $request->idDestino,
             'idAgencia'   => $request->idAgencia,
-            'idSubAgencia' => $esDomicilio ? null : ($request->idSubAgencia ?: null),
+            'idSubAgencia' => $request->idSubAgencia ?: null,
             'idPlataforma' => 3, // WhatsApp por defecto
             'fecha_envio'  => resolver_fecha_envio(Carbon::parse($solicitud->created_at)->setTimezone('America/Lima')),
             'pago_destino' => 0

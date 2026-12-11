@@ -248,6 +248,18 @@
                                 <input type="text" name="dato_adicional" class="form-control" placeholder="Observaciones">
                             </div>
 
+                            <div class="col-md-6 d-none mt-3" id="container_declaracion_jurada">
+                                <label class="form-label fw-bold">Declaración Jurada <span class="text-danger">*</span> <small class="text-muted">(Obligatorio Shalom)</small></label>
+                                <select name="idDeclaracionJurada" id="select_declaracion_jurada" class="form-select" disabled>
+                                    <option value="">Seleccione declaración jurada...</option>
+                                    @foreach($declaracionesJuradas as $dj)
+                                        <option value="{{ $dj->idDeclaracionJurada }}" {{ old('idDeclaracionJurada') == $dj->idDeclaracionJurada ? 'selected' : '' }}>
+                                            {{ $dj->nombre }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+
 
 
                             <div class="col-md-12 d-flex align-items-center mt-3">

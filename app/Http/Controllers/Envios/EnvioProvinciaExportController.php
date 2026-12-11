@@ -35,9 +35,9 @@ class EnvioProvinciaExportController extends Controller
                     $envios = $query->whereDate('fecha_envio', $fecha)
                         ->where(function ($q) {
                             $q->whereDoesntHave('Detalle')
-                              ->orWhereHas('Detalle', function ($q2) {
-                                  $q2->where('despachado', 0);
-                              });
+                                ->orWhereHas('Detalle', function ($q2) {
+                                    $q2->where('despachado', 0);
+                                });
                         })->get();
                 }
 
@@ -71,9 +71,9 @@ class EnvioProvinciaExportController extends Controller
                     $envios = $query->whereDate('fecha_envio', $fecha)
                         ->where(function ($q) {
                             $q->whereDoesntHave('Detalle')
-                              ->orWhereHas('Detalle', function ($q2) {
-                                  $q2->where('despachado', 0);
-                              });
+                                ->orWhereHas('Detalle', function ($q2) {
+                                    $q2->where('despachado', 0);
+                                });
                         })->get();
                 }
 
@@ -104,7 +104,7 @@ class EnvioProvinciaExportController extends Controller
         }
 
         $ids = $request->query('ids');
-        $query = EnvioProvincia::with(['Cliente', 'Agencia', 'Destino', 'SubAgencia', 'Productos.Producto', 'Detalle.Receptor', 'Dimension.tipoPaquete'])
+        $query = EnvioProvincia::with(['Cliente', 'Agencia', 'Destino', 'SubAgencia', 'Productos.Producto', 'Detalle.Receptor', 'Detalle.DeclaracionJurada', 'Dimension.tipoPaquete'])
             ->whereHas('Agencia', function ($q) {
                 $q->where('nombre', 'LIKE', '%SHALOM%');
             });
@@ -117,14 +117,14 @@ class EnvioProvinciaExportController extends Controller
             $envios = $query->whereDate('fecha_envio', $fecha)
                 ->where(function ($q) {
                     $q->whereDoesntHave('Detalle')
-                      ->orWhereHas('Detalle', function ($q2) {
-                          $q2->where('despachado', 0);
-                      });
+                        ->orWhereHas('Detalle', function ($q2) {
+                            $q2->where('despachado', 0);
+                        });
                 })->get();
         }
 
         // Cargar la plantilla oficial de Shalom (preserva metadata, versión, hojas ocultas, validaciones)
-        $templatePath = storage_path('Formato-Pro-Masivo-2026_10_23_14.xlsx');
+        $templatePath = storage_path('Formato-Pro-Masivo-2026_12_10.xlsx');
         if (!file_exists($templatePath)) {
             abort(500, 'Plantilla de Shalom no encontrada. Coloque el archivo en storage/');
         }
@@ -133,7 +133,7 @@ class EnvioProvinciaExportController extends Controller
         $sheet = $spreadsheet->getSheet(0); // Hoja1
 
         // Limpiar fila de ejemplo (fila 2) que trae la plantilla
-        foreach (['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'M'] as $colLetter) {
+        foreach (['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'M', 'N'] as $colLetter) {
             $sheet->setCellValue($colLetter . '2', '');
         }
         $sheet->setCellValue('I2', '=IF(H2="SOBRE",0.1,IF(H2="PAQUETE XXS",0.15,IF(H2="PAQUETE XS",0.2,IF(H2="PAQUETE S",0.3,IF(H2="PAQUETE M",0.3,IF(H2="PAQUETE L",0.42,""))))))');
@@ -243,8 +243,9 @@ class EnvioProvinciaExportController extends Controller
         // Equivalencias de sedes renombradas en el nuevo formato de Shalom
         $renamedTerminals = [
             'JR AGUILAR' => 'JR MAYRO',
-            'HUARAZ' => 'AV. 27 DE NOVIEMBRE CO',
-            'HUARAZ CO' => 'AV. 27 DE NOVIEMBRE CO',
+            'HUARAZ' => 'AV 27 DE NOVIEMBRE CO',
+            'HUARAZ CO' => 'AV 27 DE NOVIEMBRE CO',
+            'AV. 27 DE NOVIEMBRE CO' => 'AV 27 DE NOVIEMBRE CO',
             'HUANCAVELICA' => 'BARRIO STA ANA CO',
             'MARISCAL NIETO' => 'CALLE TACNA',
             'UCHUMAYO' => 'CONGATA',
@@ -257,6 +258,10 @@ class EnvioProvinciaExportController extends Controller
             'TAMBOPATA AV LA JOYA CO' => 'TAMBOPATA AV UCAYALI  CO',
             'JR CESAR VALLEJO' => 'URB UNIVERSAL',
             'AV PARRA 379 CO' => 'AV PARRA 379',
+            'ABANCAY' => 'ABANCAY CO',
+            'CHILCA LEONCIO PRADO' => 'CHILCA CO LEONCIO PRADO',
+            'BELLAVISTA SULLANA' => 'SULLANA BELLAVISTA',
+            'AV MARISCAL CASTILLA CO PARQUE INDUSTRIAL' => 'AV MARISCAL CASTILLA  PARQ INDUSTRIAL',
         ];
 
         // Escribir datos de envíos
@@ -322,7 +327,7 @@ class EnvioProvinciaExportController extends Controller
                     }
                 }
             }
-            
+
             $receptor = optional(optional($envio->Detalle)->Receptor);
             $dniDestino = $receptor->dni ?? optional($envio->Cliente)->numeroDocumento ?? '';
             $telefonoDestino = $receptor->telefono ?? optional($envio->Cliente)->telefono ?? '';
@@ -347,12 +352,13 @@ class EnvioProvinciaExportController extends Controller
                 $sheet->setCellValue('K' . $row, floatval($largo));
                 $sheet->setCellValue('L' . $row, floatval($peso));
             } else {
-                $sheet->setCellValue('I' . $row, '=IF(H'.$row.'="SOBRE",0.1,IF(H'.$row.'="PAQUETE XXS",0.15,IF(H'.$row.'="PAQUETE XS",0.2,IF(H'.$row.'="PAQUETE S",0.3,IF(H'.$row.'="PAQUETE M",0.3,IF(H'.$row.'="PAQUETE L",0.42,""))))))');
-                $sheet->setCellValue('J' . $row, '=IF(H'.$row.'="SOBRE",0.1,IF(H'.$row.'="PAQUETE XXS",0.1,IF(H'.$row.'="PAQUETE XS",0.15,IF(H'.$row.'="PAQUETE S",0.3,IF(H'.$row.'="PAQUETE M",0.24,IF(H'.$row.'="PAQUETE L",0.3,""))))))');
-                $sheet->setCellValue('K' . $row, '=IF(H'.$row.'="SOBRE",0.15,IF(H'.$row.'="PAQUETE XXS",0.1,IF(H'.$row.'="PAQUETE XS",0.12,IF(H'.$row.'="PAQUETE S",0.12,IF(H'.$row.'="PAQUETE M",0.2,IF(H'.$row.'="PAQUETE L",0.23,""))))))');
-                $sheet->setCellValue('L' . $row, '=IF(H'.$row.'="SOBRE",0,IF(H'.$row.'="PAQUETE XXS",0.25,IF(H'.$row.'="PAQUETE XS",0.5,IF(H'.$row.'="PAQUETE S",2,IF(H'.$row.'="PAQUETE M",5,IF(H'.$row.'="PAQUETE L",10,""))))))');
+                $sheet->setCellValue('I' . $row, '=IF(H' . $row . '="SOBRE",0.1,IF(H' . $row . '="PAQUETE XXS",0.15,IF(H' . $row . '="PAQUETE XS",0.2,IF(H' . $row . '="PAQUETE S",0.3,IF(H' . $row . '="PAQUETE M",0.3,IF(H' . $row . '="PAQUETE L",0.42,""))))))');
+                $sheet->setCellValue('J' . $row, '=IF(H' . $row . '="SOBRE",0.1,IF(H' . $row . '="PAQUETE XXS",0.1,IF(H' . $row . '="PAQUETE XS",0.15,IF(H' . $row . '="PAQUETE S",0.3,IF(H' . $row . '="PAQUETE M",0.24,IF(H' . $row . '="PAQUETE L",0.3,""))))))');
+                $sheet->setCellValue('K' . $row, '=IF(H' . $row . '="SOBRE",0.15,IF(H' . $row . '="PAQUETE XXS",0.1,IF(H' . $row . '="PAQUETE XS",0.12,IF(H' . $row . '="PAQUETE S",0.12,IF(H' . $row . '="PAQUETE M",0.2,IF(H' . $row . '="PAQUETE L",0.23,""))))))');
+                $sheet->setCellValue('L' . $row, '=IF(H' . $row . '="SOBRE",0,IF(H' . $row . '="PAQUETE XXS",0.25,IF(H' . $row . '="PAQUETE XS",0.5,IF(H' . $row . '="PAQUETE S",2,IF(H' . $row . '="PAQUETE M",5,IF(H' . $row . '="PAQUETE L",10,""))))))');
             }
             $sheet->setCellValue('M' . $row, intval($cantidad));
+            $sheet->setCellValue('N' . $row, optional(optional($envio->Detalle)->DeclaracionJurada)->nombre ?? ''); // DECLARACION JURADA
 
             $row++;
         }
@@ -382,6 +388,17 @@ class EnvioProvinciaExportController extends Controller
                 $dvG->setErrorTitle('Error de escritura');
                 $dvG->setError('Valor fuera de lista');
                 $dvG->setFormula1("'Hoja2'!C2:C" . $maxRowC);
+
+                $dvN = $sheet->getCell('N' . $vRow)->getDataValidation();
+                $dvN->setType(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::TYPE_LIST);
+                $dvN->setErrorStyle(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::STYLE_INFORMATION);
+                $dvN->setAllowBlank(true);
+                $dvN->setShowInputMessage(false);
+                $dvN->setShowErrorMessage(true);
+                $dvN->setShowDropDown(true);
+                $dvN->setErrorTitle('Error de escritura');
+                $dvN->setError('Valor fuera de lista');
+                $dvN->setFormula1("'Hoja2'!\$K\$2:\$K\$9");
             }
         }
 
@@ -423,13 +440,12 @@ class EnvioProvinciaExportController extends Controller
             $envios = $query->whereDate('fecha_envio', $fecha)
                 ->where(function ($q) {
                     $q->whereDoesntHave('Detalle')
-                      ->orWhereHas('Detalle', function ($q2) {
-                          $q2->where('despachado', 0);
-                      });
+                        ->orWhereHas('Detalle', function ($q2) {
+                            $q2->where('despachado', 0);
+                        });
                 })->get();
         }
 
         return view('envios.etiquetas2', compact('envios', 'fecha'));
     }
-
 }

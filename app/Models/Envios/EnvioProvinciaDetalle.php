@@ -16,12 +16,14 @@ class EnvioProvinciaDetalle extends Model
         'ref',
         'origen',
         'despachado',
+        'idDeclaracionJurada',
         'telefono_registrante'
     ];
 
     protected $casts = [
         'entrega_domicilio' => 'boolean',
         'despachado' => 'boolean',
+        'idDeclaracionJurada' => 'int',
     ];
 
     public function EnvioProvincia()
@@ -32,5 +34,10 @@ class EnvioProvinciaDetalle extends Model
     public function Receptor()
     {
         return $this->hasOne(EnvioProvinciaReceptor::class, 'id_envio_provincia_detalle', 'idEnvioProvinciaDetalle');
+    }
+
+    public function DeclaracionJurada()
+    {
+        return $this->belongsTo(DeclaracionJurada::class, 'idDeclaracionJurada', 'idDeclaracionJurada');
     }
 }

@@ -92,6 +92,7 @@ class EnvioProvinciaController extends Controller
                 $provincias = Provincia::orderBy('nombre', 'asc')->get();
                 $documentos = \App\Models\Usuarios\TipoDocumento::all();
                 $tiposPaquete = \App\Models\Envios\TipoPaqueteEnvio::with('dimensiones')->where('estado', 1)->get();
+                $declaracionesJuradas = \App\Models\Envios\DeclaracionJurada::activas()->orderBy('idDeclaracionJurada', 'asc')->get();
 
                 return view('envios.create', [
                     'user' => $userModel,
@@ -100,7 +101,8 @@ class EnvioProvinciaController extends Controller
                     'tiposPaquete' => $tiposPaquete,
                     'departamentos' => $departamentos,
                     'provincias' => $provincias,
-                    'documentos' => $documentos
+                    'documentos' => $documentos,
+                    'declaracionesJuradas' => $declaracionesJuradas,
                 ]);
             }
         }
@@ -116,8 +118,19 @@ class EnvioProvinciaController extends Controller
             $data['idUser'] = $this->headerService->getModelUser()->idUser;
             $data['fecha_envio'] = resolver_fecha_envio();
             $data['pago_destino'] = $request->has('pago_destino') ? 1 : 0;
-            $dj = trim((string) $request->input('declaracion_jurada', ''));
-            $data['declaracion_jurada'] = in_array($dj, EnvioProvincia::DECLARACIONES_JURADAS_SHALOM, true) ? $dj : null;
+            $agenciaSel = Agencia::find($request->idAgencia);
+            $esShalom = stripos(optional($agenciaSel)->nombre ?? '', 'SHALOM') !== false;
+            $idDj = $request->input('idDeclaracionJurada');
+            $djValida = !empty($idDj) && \App\Models\Envios\DeclaracionJurada::activas()->where('idDeclaracionJurada', $idDj)->exists();
+
+            if ($esShalom) {
+                if (!$djValida) {
+                    throw new \Exception('Para envíos por Shalom es obligatorio seleccionar una Declaración Jurada.');
+                }
+                $data['idDeclaracionJurada'] = (int) $idDj;
+            } else {
+                $data['idDeclaracionJurada'] = null;
+            }
             $productos = $request->input('productos', []);
 
             // Custom validation for idSubAgencia
@@ -160,6 +173,7 @@ class EnvioProvinciaController extends Controller
                 $subagencias = ($envio->idAgencia && $envio->idDestino) ? SubAgencia::where('idAgencia', $envio->idAgencia)->where('idDestino', $envio->idDestino)->orderBy('nombre_oficina', 'asc')->get() : collect();
                 $documentos = \App\Models\Usuarios\TipoDocumento::all();
                 $tiposPaquete = \App\Models\Envios\TipoPaqueteEnvio::all();
+                $declaracionesJuradas = \App\Models\Envios\DeclaracionJurada::activas()->orderBy('idDeclaracionJurada', 'asc')->get();
 
                 return view('envios.edit', [
                     'user' => $userModel,
@@ -171,7 +185,8 @@ class EnvioProvinciaController extends Controller
                     'destinos' => $destinos,
                     'subagencias' => $subagencias,
                     'documentos' => $documentos,
-                    'tiposPaquete' => $tiposPaquete
+                    'tiposPaquete' => $tiposPaquete,
+                    'declaracionesJuradas' => $declaracionesJuradas,
                 ]);
             }
         }
@@ -185,8 +200,19 @@ class EnvioProvinciaController extends Controller
         try {
             $data = $request->all();
             $data['pago_destino'] = $request->has('pago_destino') ? 1 : 0;
-            $dj = trim((string) $request->input('declaracion_jurada', ''));
-            $data['declaracion_jurada'] = in_array($dj, EnvioProvincia::DECLARACIONES_JURADAS_SHALOM, true) ? $dj : null;
+            $agenciaSel = Agencia::find($request->idAgencia);
+            $esShalom = stripos(optional($agenciaSel)->nombre ?? '', 'SHALOM') !== false;
+            $idDj = $request->input('idDeclaracionJurada');
+            $djValida = !empty($idDj) && \App\Models\Envios\DeclaracionJurada::activas()->where('idDeclaracionJurada', $idDj)->exists();
+
+            if ($esShalom) {
+                if (!$djValida) {
+                    throw new \Exception('Para envíos por Shalom es obligatorio seleccionar una Declaración Jurada.');
+                }
+                $data['idDeclaracionJurada'] = (int) $idDj;
+            } else {
+                $data['idDeclaracionJurada'] = null;
+            }
             $productos = $request->input('productos', []);
 
             // Custom validation for idSubAgencia

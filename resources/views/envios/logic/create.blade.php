@@ -476,6 +476,8 @@
         const selectedOption = selectAgencia && selectAgencia.selectedIndex >= 0 ? selectAgencia.options[selectAgencia.selectedIndex] : null;
         const nombreAgencia = selectedOption ? selectedOption.text.trim().toUpperCase() : '';
 
+        toggleDeclaracionJuradaShalom();
+
         // Mostrar/Ocultar seccion de medidas si es Shalom u Olva
         const seccionMedidas = document.getElementById('seccion_medidas_caja');
         if (seccionMedidas) {
@@ -614,9 +616,31 @@
         }
     }
 
+    function toggleDeclaracionJuradaShalom() {
+        const container = document.getElementById('container_declaracion_jurada');
+        const selectDj = document.getElementById('select_declaracion_jurada');
+        const selectAgencia = document.querySelector('select[name="idAgencia"]');
+        if (!container || !selectDj || !selectAgencia) return;
+
+        const selectedOption = selectAgencia.selectedIndex >= 0 ? selectAgencia.options[selectAgencia.selectedIndex] : null;
+        const nombreAgencia = selectedOption ? selectedOption.text.trim().toUpperCase() : '';
+        const esShalom = nombreAgencia === 'SHALOM';
+
+        container.classList.toggle('d-none', !esShalom);
+        selectDj.disabled = !esShalom;
+        selectDj.required = esShalom;
+        if (!esShalom) {
+            selectDj.value = '';
+        }
+    }
+
     // Escuchar cambio de agencia
     const selAgencia = document.querySelector('select[name="idAgencia"]');
     if(selAgencia) {
-        selAgencia.addEventListener('change', toggleSeccionReceptorInterno);
+        selAgencia.addEventListener('change', function () {
+            toggleSeccionReceptorInterno();
+            toggleDeclaracionJuradaShalom();
+        });
     }
+    document.addEventListener('DOMContentLoaded', toggleDeclaracionJuradaShalom);
 </script>
