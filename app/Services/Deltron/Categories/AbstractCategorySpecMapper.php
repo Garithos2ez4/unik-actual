@@ -85,13 +85,22 @@ abstract class AbstractCategorySpecMapper implements DeltronCategoryClassifierIn
 
     protected function extractHz(string $texto): ?string
     {
-        if (preg_match_all('/\b(\d{2,3})\s*(?:HZ)?\b/i', $texto, $matches)) {
-            $nums = array_map('intval', $matches[1]);
-            rsort($nums);
-            foreach ($nums as $n) {
-                if (in_array($n, [60, 75, 90, 100, 120, 144, 165, 170, 180, 200, 240, 280, 360, 500], true)) {
-                    return $n . ' Hz';
-                }
+        $validHz = [48, 50, 60, 75, 90, 100, 120, 144, 165, 170, 180, 200, 240, 280, 300, 360, 480, 500, 540];
+
+        // Limpiar frecuencias de corriente AC (ej. "100-240V, 50/60 Hz") y rangos de audio (ej. "20 Hz - 20 KHz")
+        $limpio = preg_replace('/(?:\b100\s*[-–~]\s*240\s*V\b[^\r\n,;]{0,40})?\b50\s*[\/\-–]\s*60\s*HZ\b/i', ' ', $texto);
+        $limpio = preg_replace('/\b50\s*HZ\s*[\/\-–]\s*60\s*HZ\b/i', ' ', $limpio ?? $texto);
+        $limpio = preg_replace('/\b\d{1,3}\s*(?:HZ\s*)?[-–~a]\s*\d{2,3}[,.]?\d{3}\s*HZ\b/i', ' ', $limpio ?? $texto);
+        $limpio = preg_replace('/\b\d{1,3}\s*HZ\s*[-–~a]\s*\d{1,2}\s*KHZ\b/i', ' ', $limpio ?? $texto);
+
+        if (preg_match_all('/(?<![A-Z0-9.])(\d{2,3})\s*HZ\b/i', $limpio ?? $texto, $matches)) {
+            $nums = array_values(array_filter(
+                array_map('intval', $matches[1]),
+                static fn (int $n): bool => in_array($n, $validHz, true)
+            ));
+            if (!empty($nums)) {
+                rsort($nums);
+                return $nums[0] . ' Hz';
             }
         }
         return null;

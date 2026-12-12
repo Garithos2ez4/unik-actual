@@ -50,7 +50,32 @@
                             ->get();
 
                             // 3. Filtrar las que queremos contar
-                            $seriesValidas = $seriesAlmacen->whereNotIn('estado', ['GARANTIA', 'DEFECTUOSO', 'ABIERTO', 'DIVIDIDO', 'REUNIDO', 'ELIMINADO']);
+                            $seriesValidas = $seriesAlmacen->whereNotIn('estado', ['GARANTIA', 'DEFECTUOSO', 'ABIERTO', 'DIVIDIDO', 'REUNIDO', 'ELIMINADO', 'DEVOLUCION']);
+
+                            $etiquetasEstados = [
+                                'DEVOLUCION' => 'Devolución',
+                                'GARANTIA' => 'Garantía',
+                                'DEFECTUOSO' => 'Defectuoso',
+                                'ABIERTO' => 'Abierto',
+                                'DIVIDIDO' => 'Dividido',
+                                'REUNIDO' => 'Reunido',
+                                'EN_USO' => 'En uso',
+                            ];
+                            $seriesNoNuevas = $seriesAlmacen->filter(function ($s) {
+                                return strtoupper(trim((string) $s->estado)) !== 'NUEVO';
+                            });
+                            $detalleEstadosNoNuevos = $seriesNoNuevas
+                                ->groupBy(function ($s) {
+                                    return strtoupper(trim((string) $s->estado));
+                                })
+                                ->map(function ($grupo, $estado) use ($etiquetasEstados) {
+                                    $label = $etiquetasEstados[$estado] ?? ucfirst(strtolower(str_replace('_', ' ', $estado)));
+                                    return $grupo->count() . ' ' . $label;
+                                })
+                                ->implode(', ');
+                            $tooltipDesfase = $seriesNoNuevas->count() > 0
+                                ? "El desfase con Inventario ({$inventario->stock}) viene de productos en estado diferente a Nuevo ({$detalleEstadosNoNuevos})."
+                                : "El desfase con Inventario ({$inventario->stock}) viene de productos en estado diferente a Nuevo (stock apto: {$stockRealMostrar}).";
 
                             // 4. Agrupar y contar las cantidades por estante
                             $distribucion = [];
@@ -82,7 +107,7 @@
                                 <td class="fw-bold align-middle">{{ $almacen->descripcion }}</td>
                                 <td class="text-start">
                                     <div class="d-flex flex-column gap-2 py-1">
-                                        @foreach($distribucion as $nombreRack => $data)
+                                        @forelse($distribucion as $nombreRack => $data)
                                         <div class="d-flex justify-content-between align-items-center border-bottom pb-1">
                                             <div>
                                                 <span class="badge {{ $nombreRack == 'Sin asignar' ? 'bg-secondary' : 'bg-primary' }}" style="font-size:13px;">
@@ -98,13 +123,15 @@
                                                 <span class="fw-bold text-dark small">{{ $data['cantidad'] }} und.</span>
                                             </div>
                                         </div>
-                                        @endforeach
+                                        @empty
+                                        <span class="text-muted fst-italic small">Sin stock apto</span>
+                                        @endforelse
                                     </div>
                                 </td>
                                 <td class="align-middle">
-                                    <span class="badge bg-success" style="font-size: 16px;" title="Stock apto para venta">{{ $stockRealMostrar }}</span>
+                                    <span class="badge {{ $stockRealMostrar > 0 ? 'bg-success' : 'bg-secondary' }}" style="font-size: 16px;" title="Stock apto para venta">{{ $stockRealMostrar }}</span>
                                     @if($inventario->stock != $stockRealMostrar)
-                                    <div class="text-danger mt-1 fw-semibold" style="font-size: 0.72rem;" title="El contador en tabla Inventario ({{ $inventario->stock }}) no coincide con las series activas ({{ $stockRealMostrar }})">
+                                    <div class="text-danger mt-1 fw-semibold" style="font-size: 0.72rem;" title="{{ $tooltipDesfase }}">
                                         <i class="bi bi-exclamation-triangle-fill"></i> Inventario: {{ $inventario->stock }}
                                     </div>
                                     @endif
@@ -137,7 +164,7 @@
                 @php
                 // Obtener series disponibles para este producto
                 $seriesDisponibles = \App\Models\Inventario\RegistroProducto::with(['UbicacionExacta', 'Almacen'])
-                ->whereNotIn('estado', ['ENTREGADO', 'INVALIDO', 'GARANTIA', 'DEFECTUOSO', 'ABIERTO', 'ELIMINADO', 'DIVIDIDO', 'REUNIDO'])
+                ->whereNotIn('estado', ['ENTREGADO', 'INVALIDO', 'GARANTIA', 'DEFECTUOSO', 'ABIERTO', 'ELIMINADO', 'DIVIDIDO', 'REUNIDO', 'DEVOLUCION'])
                 ->whereHas('DetalleComprobante', function ($q) use ($producto) {
                 $q->where('idProducto', $producto->idProducto);
                 })

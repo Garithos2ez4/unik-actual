@@ -114,7 +114,7 @@
                                 if ($esSerializado) {
                                 $seriesAlmacen = $todasLasSeriesActivas->where('idAlmacen', $almacen->idAlmacen);
                                 if ($seriesAlmacen->count() > 0) {
-                                $stock = $seriesAlmacen->whereNotIn('estado', ['GARANTIA', 'DEFECTUOSO', 'ABIERTO', 'DIVIDIDO', 'REUNIDO'])->count();
+                                $stock = $seriesAlmacen->whereNotIn('estado', ['GARANTIA', 'DEFECTUOSO', 'ABIERTO', 'DIVIDIDO', 'REUNIDO', 'ELIMINADO', 'DEVOLUCION'])->count();
                                 }
                                 }
                                 @endphp

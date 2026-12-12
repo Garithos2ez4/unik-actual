@@ -446,12 +446,31 @@ class DeltronSpecMapperService
         // 2. Normalización universal para características comunes
         switch ($idCaracteristica) {
             case 1: // Hz
-                if (preg_match_all('/(\d{2,3})\s*(?:HZ)?/i', $v, $matches)) {
-                    $nums = array_map('intval', $matches[1]);
-                    rsort($nums);
-                    return $nums[0] . ' Hz';
+                $validHz = [48, 50, 60, 75, 90, 100, 120, 144, 165, 170, 180, 200, 240, 280, 300, 360, 480, 500, 540];
+                if (
+                    preg_match('/\b(?:GHZ|MHZ|KHZ|MT\/S|NITS?|WH?|V|VAC|MA|MAH)\b/i', $v)
+                    || preg_match('/\b50\s*[\/\-–]\s*60\s*(?:HZ)?\b/i', $v)
+                ) {
+                    return '';
                 }
-                break;
+                if (preg_match_all('/(?<![A-Z0-9.])(\d{2,3})\s*HZ\b/i', $v, $matches)) {
+                    $nums = array_values(array_filter(
+                        array_map('intval', $matches[1]),
+                        static fn (int $n): bool => in_array($n, $validHz, true)
+                    ));
+                    if (!empty($nums)) {
+                        rsort($nums);
+                        return $nums[0] . ' Hz';
+                    }
+                }
+                if (
+                    in_array($claveDeltron, ['TASA DE REFRESCO', 'FRECUENCIA DE ACTUALIZACION', 'TASA DE REFRESCO / FRECUENCIA'], true)
+                    && preg_match('/^\s*(\d{2,3})\s*$/', $v, $mBare)
+                    && in_array((int) $mBare[1], $validHz, true)
+                ) {
+                    return ((int) $mBare[1]) . ' Hz';
+                }
+                return '';
 
             case 2: // Pulgadas
                 if (preg_match('/(\d+(?:\.\d+)?)\s*(?:PULG|"|\')?/i', $v, $m)) {

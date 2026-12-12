@@ -339,7 +339,12 @@ class ComputadorasCategoryMapper extends AbstractCategorySpecMapper
         if ($idGrupo === self::GRUPO_PC_ALL_IN_ONE) {
             if (empty($enriched[2])) $enriched[2] = $this->extractPulgadas($specsTexto) ?? '23.8"';
             if (empty($enriched[3])) $enriched[3] = $this->extractResolucion($specsTexto) ?? '1920 x 1080';
-            if (empty($enriched[1])) $enriched[1] = $this->extractHz($specsTexto) ?? '60 Hz';
+            if (empty($enriched[1])) {
+                $hzAio = $this->extractHz($specsTexto);
+                if ($hzAio !== null) {
+                    $enriched[1] = $hzAio;
+                }
+            }
             if (empty($enriched[21])) {
                 if (preg_match('/\bOLED\b/i', $specsTexto)) $enriched[21] = 'OLED';
                 elseif (preg_match('/\b(VA|WVA)\b/i', $specsTexto)) $enriched[21] = 'VA';

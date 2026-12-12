@@ -398,8 +398,13 @@ class LaptopsCategoryMapper extends AbstractCategorySpecMapper
         // 8. Gráficos (7)
         $specsMapeadas[7] = $this->resolveGraficos($specsMapeadas[7] ?? ($rawSpecs['GRAFICOS'] ?? ($rawSpecs['TARJETA DE VIDEO'] ?? '')), $idGrupo, $specsMapeadas[4], $textoAnalisis);
 
-        // 9. Hz (1)
-        $specsMapeadas[1] = $this->resolveHz($specsMapeadas[1] ?? ($rawSpecs['TASA DE REFRESCO'] ?? ''), $idGrupo, $textoAnalisis);
+        // 9. Hz (1) - Solo si existe información real de tasa de refresco; si no, no llenar
+        $hzResuelto = $this->resolveHz($specsMapeadas[1] ?? ($rawSpecs['TASA DE REFRESCO'] ?? ''), $idGrupo, $textoAnalisis);
+        if ($hzResuelto !== null) {
+            $specsMapeadas[1] = $hzResuelto;
+        } else {
+            unset($specsMapeadas[1]);
+        }
 
         // 10. Color (14)
         $specsMapeadas[14] = $this->resolveColorLaptop($specsMapeadas[14] ?? ($rawSpecs['COLOR'] ?? ''), $textoAnalisis);
@@ -658,11 +663,15 @@ class LaptopsCategoryMapper extends AbstractCategorySpecMapper
         return 'Intel Iris Xe Graphics';
     }
 
-    protected function resolveHz(string $hzActual, int $idGrupo, string $textoAnalisis): string
+    protected function resolveHz(string $hzActual, int $idGrupo, string $textoAnalisis): ?string
     {
-        $hz = $this->extractHz($hzActual . ' ' . $textoAnalisis);
-        if ($hz) return $hz;
-        return ($idGrupo === self::GRUPO_LAPTOP_GAMER) ? '144 Hz' : '60 Hz';
+        if (trim($hzActual) !== '') {
+            $hz = $this->extractHz($hzActual);
+            if ($hz !== null) {
+                return $hz;
+            }
+        }
+        return $this->extractHz($textoAnalisis);
     }
 
     protected function resolveColorLaptop(string $rawColor, string $textoAnalisis): string
