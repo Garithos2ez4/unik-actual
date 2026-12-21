@@ -286,6 +286,38 @@ function handleDrop(event, input, img) {
     }
 }
 
+function esFormatoImagenPermitido(file) {
+    if (!file) return false;
+    const nombre = (file.name || '').toLowerCase();
+    const mime = (file.type || '').toLowerCase();
+    if (nombre.endsWith('.avif') || mime === 'image/avif') {
+        return false;
+    }
+    const extOk = /\.(jpe?g|png|webp)$/i.test(nombre);
+    const mimeOk = mime === '' || ['image/jpeg', 'image/png', 'image/webp'].includes(mime);
+    return extOk && mimeOk;
+}
+
+function mostrarErrorFormatoImagen(file) {
+    const nombre = (file && file.name ? file.name : '').toLowerCase();
+    const mime = (file && file.type ? file.type : '').toLowerCase();
+    const esAvif = nombre.endsWith('.avif') || mime === 'image/avif';
+    const mensaje = esAvif
+        ? 'El formato .avif no está permitido. Por favor sube la imagen en formato JPG, PNG o WEBP.'
+        : 'Formato de imagen no permitido. Solo se aceptan JPG, PNG o WEBP.';
+
+    if (typeof Swal !== 'undefined') {
+        Swal.fire({
+            icon: 'warning',
+            title: 'Formato no permitido',
+            text: mensaje,
+            confirmButtonColor: '#0d6efd'
+        });
+    } else {
+        alert(mensaje);
+    }
+}
+
 function changeImage(event, input, img) {
     const file = event.target.files ? event.target.files[0] : null;
 
@@ -300,6 +332,13 @@ function changeImage(event, input, img) {
     }
 
     if (file) {
+        if (!esFormatoImagenPermitido(file)) {
+            mostrarErrorFormatoImagen(file);
+            input.value = '';
+            if (typeof disableSave === 'function') disableSave();
+            return;
+        }
+
         const reader = new FileReader();
 
         reader.onload = function (e) {
@@ -340,16 +379,27 @@ function changeImage(event, input, img) {
     }
 }
 
-// Hook de seguridad en submit del formulario para asegurar que inputs con archivo no estén deshabilitados
+// Hook de seguridad en submit del formulario para asegurar que inputs con archivo no estén deshabilitados ni en formato .avif
 document.addEventListener('DOMContentLoaded', function () {
     const form = document.getElementById('formProducto');
     if (form) {
-        form.addEventListener('submit', function () {
+        form.addEventListener('submit', function (e) {
+            let archivoInvalido = null;
             form.querySelectorAll('.img-input').forEach(function (inp) {
                 if (inp.files && inp.files.length > 0) {
-                    inp.disabled = false;
+                    if (!esFormatoImagenPermitido(inp.files[0])) {
+                        archivoInvalido = inp.files[0];
+                        inp.value = '';
+                    } else {
+                        inp.disabled = false;
+                    }
                 }
             });
+            if (archivoInvalido) {
+                e.preventDefault();
+                mostrarErrorFormatoImagen(archivoInvalido);
+                if (typeof disableSave === 'function') disableSave();
+            }
         });
     }
 });

@@ -7,14 +7,15 @@
         <div class="card-body p-3">
             <div class="row align-items-center g-3">
                 {{-- Título --}}
-                <div class="col-xl-6 col-lg-12">
+                <div class="col-xl-5 col-lg-12">
                     <h1 class="h4 mb-0 text-dark fw-bold">
                         <i class="bi bi-tags-fill me-2" style="color:#FFE600"></i>Impresión de Etiquetas ML
                     </h1>
                     <p class="text-muted small mb-0 mt-1">Selecciona hasta 50 órdenes listas para enviar y genera un solo PDF con todas las etiquetas.</p>
-                <div class="col-xl-6 col-lg-12">
-                    <form action="{{ route('plataformas.ml.etiquetas') }}" method="GET" class="d-flex align-items-center gap-2">
-                        <label class="fw-bold text-muted text-nowrap mb-0">Filtrar por Cuenta:</label>
+                </div>
+                <div class="col-xl-7 col-lg-12">
+                    <form action="{{ route('plataformas.ml.etiquetas') }}" method="GET" class="d-flex flex-wrap align-items-center justify-content-xl-end gap-2">
+                        <label class="fw-bold text-muted text-nowrap mb-0">Cuenta:</label>
                         <select name="seller_id" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
                             <option value="">Todas las cuentas (Mezcladas)</option>
                             @foreach($credentials as $cred)
@@ -23,7 +24,12 @@
                                 </option>
                             @endforeach
                         </select>
-                        @if(request('seller_id'))
+                        <select name="logistic_type" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+                            <option value="">Todos los tipos (Flex + Agencia)</option>
+                            <option value="self_service" {{ request('logistic_type') === 'self_service' ? 'selected' : '' }}>Solo Flex</option>
+                            <option value="non_flex" {{ request('logistic_type') === 'non_flex' ? 'selected' : '' }}>Sin Flex (Agencia/Urbano)</option>
+                        </select>
+                        @if(request('seller_id') || request('logistic_type'))
                             <a href="{{ route('plataformas.ml.etiquetas') }}" class="btn btn-sm btn-outline-secondary" title="Limpiar filtro"><i class="bi bi-x"></i></a>
                         @endif
                     </form>
@@ -91,6 +97,9 @@
                                 </td>
                                 <td>
                                     <span class="badge rounded-pill px-3 bg-info">Listo para Enviar</span>
+                                    @if($order->logistic_type === 'self_service')
+                                        <span class="badge rounded-pill px-2 bg-primary ms-1">Flex</span>
+                                    @endif
                                 </td>
                                 <td>{{ $order->created_at_ml?->format('d/m/Y H:i') ?? '—' }}</td>
                             </tr>

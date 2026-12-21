@@ -362,6 +362,18 @@ function handleDrop(event, input, img) {
     }
 }
 
+function esFormatoImagenPermitido(file) {
+    if (!file) return false;
+    const nombre = (file.name || '').toLowerCase();
+    const mime = (file.type || '').toLowerCase();
+    if (nombre.endsWith('.avif') || mime === 'image/avif') {
+        return false;
+    }
+    const extOk = /\.(jpe?g|png|webp)$/i.test(nombre);
+    const mimeOk = mime === '' || ['image/jpeg', 'image/png', 'image/webp'].includes(mime);
+    return extOk && mimeOk;
+}
+
 function changeImage(event, input, img) {
     const file = event.target.files ? event.target.files[0] : null;
 
@@ -376,6 +388,21 @@ function changeImage(event, input, img) {
     }
 
     if (file) {
+        if (!esFormatoImagenPermitido(file)) {
+            const nombre = (file.name || '').toLowerCase();
+            const mime = (file.type || '').toLowerCase();
+            const mensaje = (nombre.endsWith('.avif') || mime === 'image/avif')
+                ? 'El formato .avif no está permitido. Por favor sube la imagen en formato JPG, PNG o WEBP.'
+                : 'Formato de imagen no permitido. Solo se aceptan JPG, PNG o WEBP.';
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({ icon: 'warning', title: 'Formato no permitido', text: mensaje, confirmButtonColor: '#0d6efd' });
+            } else {
+                alert(mensaje);
+            }
+            input.value = '';
+            if (typeof disableButton === 'function') disableButton();
+            return;
+        }
 
         const reader = new FileReader();
 

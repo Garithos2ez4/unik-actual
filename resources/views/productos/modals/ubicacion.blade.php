@@ -52,31 +52,6 @@
                             // 3. Filtrar las que queremos contar
                             $seriesValidas = $seriesAlmacen->whereNotIn('estado', ['GARANTIA', 'DEFECTUOSO', 'ABIERTO', 'DIVIDIDO', 'REUNIDO', 'ELIMINADO', 'DEVOLUCION']);
 
-                            $etiquetasEstados = [
-                                'DEVOLUCION' => 'Devolución',
-                                'GARANTIA' => 'Garantía',
-                                'DEFECTUOSO' => 'Defectuoso',
-                                'ABIERTO' => 'Abierto',
-                                'DIVIDIDO' => 'Dividido',
-                                'REUNIDO' => 'Reunido',
-                                'EN_USO' => 'En uso',
-                            ];
-                            $seriesNoNuevas = $seriesAlmacen->filter(function ($s) {
-                                return strtoupper(trim((string) $s->estado)) !== 'NUEVO';
-                            });
-                            $detalleEstadosNoNuevos = $seriesNoNuevas
-                                ->groupBy(function ($s) {
-                                    return strtoupper(trim((string) $s->estado));
-                                })
-                                ->map(function ($grupo, $estado) use ($etiquetasEstados) {
-                                    $label = $etiquetasEstados[$estado] ?? ucfirst(strtolower(str_replace('_', ' ', $estado)));
-                                    return $grupo->count() . ' ' . $label;
-                                })
-                                ->implode(', ');
-                            $tooltipDesfase = $seriesNoNuevas->count() > 0
-                                ? "El desfase con Inventario ({$inventario->stock}) viene de productos en estado diferente a Nuevo ({$detalleEstadosNoNuevos})."
-                                : "El desfase con Inventario ({$inventario->stock}) viene de productos en estado diferente a Nuevo (stock apto: {$stockRealMostrar}).";
-
                             // 4. Agrupar y contar las cantidades por estante
                             $distribucion = [];
                             $stockRealMostrar = 0;
@@ -101,6 +76,31 @@
                             'foto' => $rackGeneralFoto
                             ];
                             }
+
+                            $etiquetasEstados = [
+                                'DEVOLUCION' => 'Devolución',
+                                'GARANTIA' => 'Garantía',
+                                'DEFECTUOSO' => 'Defectuoso',
+                                'ABIERTO' => 'Abierto',
+                                'DIVIDIDO' => 'Dividido',
+                                'REUNIDO' => 'Reunido',
+                                'EN_USO' => 'En uso',
+                            ];
+                            $seriesNoNuevas = $seriesAlmacen->filter(function ($s) {
+                                return strtoupper(trim((string) $s->estado)) !== 'NUEVO';
+                            });
+                            $detalleEstadosNoNuevos = $seriesNoNuevas
+                                ->groupBy(function ($s) {
+                                    return strtoupper(trim((string) $s->estado));
+                                })
+                                ->map(function ($grupo, $estado) use ($etiquetasEstados) {
+                                    $label = $etiquetasEstados[$estado] ?? ucfirst(strtolower(str_replace('_', ' ', $estado)));
+                                    return $grupo->count() . ' ' . $label;
+                                })
+                                ->implode(', ');
+                            $tooltipDesfase = $seriesNoNuevas->count() > 0
+                                ? "El desfase con Inventario ({$inventario->stock}) viene de productos en estado diferente a Nuevo ({$detalleEstadosNoNuevos})."
+                                : "El desfase con Inventario ({$inventario->stock}) viene de productos en estado diferente a Nuevo (stock apto: {$stockRealMostrar}).";
                             @endphp
 
                             <tr>

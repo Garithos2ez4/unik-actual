@@ -660,8 +660,8 @@ class MercadoLibreApiService
         }
     }
     /**
-     * Consulta los detalles (multiget) de un listado de IDs de ítems.
-     * Mercado Libre soporta hasta 20 IDs separados por coma.
+     * Consulta los detalles de un listado de IDs de ítems.
+     * Reemplaza el multiget deprecado (/items?ids=...) por peticiones concurrentes a /items/{id}.
      */
     public function getItemsDetails(string $sellerId, array $itemIds): array
     {
@@ -671,27 +671,37 @@ class MercadoLibreApiService
 
         try {
             $token = $this->getToken($sellerId);
-            $idsString = implode(',', $itemIds);
+            $baseUrl = $this->baseUrl;
+            $cleanIds = array_values(array_filter(array_map('trim', $itemIds)));
 
-            $response = Http::withToken($token)
-                ->withoutVerifying()
-                ->timeout(30)
-                ->get($this->baseUrl . "/items", [
-                    'ids' => $idsString
-                ]);
-
-            if ($response->failed()) {
-                Log::error("Error obteniendo detalles de items: " . $response->body());
+            if (empty($cleanIds)) {
                 return [];
             }
 
-            $results = $response->json();
-            $items = [];
+            $responses = Http::pool(function (\Illuminate\Http\Client\Pool $pool) use ($cleanIds, $token, $baseUrl) {
+                $reqs = [];
+                foreach ($cleanIds as $id) {
+                    $reqs[$id] = $pool->as($id)
+                        ->withToken($token)
+                        ->withoutVerifying()
+                        ->timeout(20)
+                        ->get("{$baseUrl}/items/{$id}");
+                }
+                return $reqs;
+            });
 
-            // El multiget devuelve un array de objetos con formato: { code: 200, body: { ... } }
-            foreach ($results as $result) {
-                if (isset($result['code']) && $result['code'] === 200 && isset($result['body'])) {
-                    $items[] = $result['body'];
+            $items = [];
+            foreach ($cleanIds as $id) {
+                $resp = $responses[$id] ?? null;
+                if ($resp instanceof \Illuminate\Http\Client\Response && $resp->successful()) {
+                    $body = $resp->json();
+                    if (is_array($body) && !empty($body['id'])) {
+                        $items[] = $body;
+                    }
+                } elseif ($resp instanceof \Illuminate\Http\Client\Response) {
+                    Log::warning("Error obteniendo detalle del item ML {$id} (HTTP {$resp->status()}): " . $resp->body());
+                } elseif ($resp instanceof \Throwable) {
+                    Log::warning("Excepción obteniendo detalle del item ML {$id}: " . $resp->getMessage());
                 }
             }
 

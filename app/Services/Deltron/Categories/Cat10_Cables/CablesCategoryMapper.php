@@ -119,11 +119,11 @@ class CablesCategoryMapper extends AbstractCategorySpecMapper
             return self::GRUPO_CABLES_DATOS;
         }
 
-        if (str_contains($tituloSinConCable, 'ADAPTADOR') || str_contains($tituloSinConCable, 'HUB') || str_contains($tituloSinConCable, 'MULTIPUERTO')) {
+        if (str_contains($tituloSinConCable, 'ADAPTADOR') || preg_match('/\bHUB\b/i', $tituloSinConCable) || str_contains($tituloSinConCable, 'MULTIPUERTO')) {
             if (str_contains($tituloSinConCable, 'RED') || str_contains($tituloSinConCable, 'ETHERNET') || str_contains($tituloSinConCable, 'RJ45')) return self::GRUPO_ADAPTADOR_RED;
             if (str_contains($tituloSinConCable, 'HDMI') || str_contains($tituloSinConCable, 'VGA') || str_contains($tituloSinConCable, 'DISPLAYPORT')) return self::GRUPO_ADAPTADOR_VIDEO;
             if (str_contains($tituloSinConCable, 'AUDIO') || str_contains($tituloSinConCable, 'JACK')) return self::GRUPO_ADAPTADOR_AUDIO;
-            if (str_contains($tituloSinConCable, 'HUB') || str_contains($tituloSinConCable, 'MULTIPUERTO')) return self::GRUPO_MULTIPUERTOS;
+            if (preg_match('/\bHUB\b/i', $tituloSinConCable) || str_contains($tituloSinConCable, 'MULTIPUERTO')) return self::GRUPO_MULTIPUERTOS;
             return self::GRUPO_CABLES_DATOS;
         }
 

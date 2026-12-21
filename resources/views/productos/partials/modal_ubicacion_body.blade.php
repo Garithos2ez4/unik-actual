@@ -44,6 +44,30 @@
             // 3. Filtrar las que queremos contar
             $seriesValidas = $seriesAlmacen->whereNotIn('estado', ['GARANTIA', 'DEFECTUOSO', 'ABIERTO', 'DIVIDIDO', 'REUNIDO', 'ELIMINADO', 'DEVOLUCION']);
 
+            // 4. Agrupar y contar las cantidades por estante
+            $distribucion = [];
+            $stockRealMostrar = 0;
+
+            if($seriesAlmacen->count() > 0) {
+            $stockRealMostrar = $seriesValidas->count();
+            foreach($seriesValidas as $serie) {
+            $nombreRack = $serie->UbicacionExacta ? $serie->UbicacionExacta->nombre_completo : 'Sin asignar';
+            $fotoRack = null;
+
+            if(!isset($distribucion[$nombreRack])) {
+            $distribucion[$nombreRack] = ['cantidad' => 0, 'foto' => $fotoRack];
+            }
+            $distribucion[$nombreRack]['cantidad']++;
+            }
+            } else {
+            // Si es un producto que se vende a granel (sin series), todo va al rack general
+            $stockRealMostrar = $inventario->stock;
+            $distribucion[$rackGeneralNombre] = [
+            'cantidad' => $inventario->stock,
+            'foto' => $rackGeneralFoto
+            ];
+            }
+
             $etiquetasEstados = [
                 'DEVOLUCION' => 'Devolución',
                 'GARANTIA' => 'Garantía',
@@ -68,30 +92,6 @@
             $tooltipDesfase = $seriesNoNuevas->count() > 0
                 ? "El desfase con Inventario ({$inventario->stock}) viene de productos en estado diferente a Nuevo ({$detalleEstadosNoNuevos})."
                 : "El desfase con Inventario ({$inventario->stock}) viene de productos en estado diferente a Nuevo (stock apto: {$stockRealMostrar}).";
-
-            // 4. Agrupar y contar las cantidades por estante
-            $distribucion = [];
-            $stockRealMostrar = 0;
-
-            if($seriesAlmacen->count() > 0) {
-            $stockRealMostrar = $seriesValidas->count();
-            foreach($seriesValidas as $serie) {
-            $nombreRack = $serie->UbicacionExacta ? $serie->UbicacionExacta->nombre_completo : 'Sin asignar';
-            $fotoRack = null;
-
-            if(!isset($distribucion[$nombreRack])) {
-            $distribucion[$nombreRack] = ['cantidad' => 0, 'foto' => $fotoRack];
-            }
-            $distribucion[$nombreRack]['cantidad']++;
-            }
-            } else {
-            // Si es un producto que se vende a granel (sin series), todo va al rack general
-            $stockRealMostrar = $inventario->stock;
-            $distribucion[$rackGeneralNombre] = [
-            'cantidad' => $inventario->stock,
-            'foto' => $rackGeneralFoto
-            ];
-            }
             @endphp
 
             <tr>

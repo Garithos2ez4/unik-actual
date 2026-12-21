@@ -16,6 +16,23 @@
                 {{-- Barra de Herramientas --}}
                 <div class="col-xl-9 col-lg-12">
                     <form method="GET" class="d-flex flex-wrap flex-xl-nowrap gap-2 justify-content-xl-end align-items-center w-100">
+                        {{-- Filtro Cuenta --}}
+                        @if(isset($credentials) && $credentials->isNotEmpty())
+                        <div class="input-group shadow-sm flex-nowrap" style="max-width: 230px;">
+                            <span class="input-group-text bg-white fw-bold text-muted border-end-0">
+                                <i class="bi bi-shop"></i>
+                            </span>
+                            <select name="seller_id" class="form-select border-start-0 bg-white ps-0">
+                                <option value="">Todas las cuentas</option>
+                                @foreach($credentials as $cred)
+                                    <option value="{{ $cred->seller_id }}" {{ request('seller_id') == $cred->seller_id ? 'selected' : '' }}>
+                                        {{ $cred->seller_nickname }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        @endif
+
                         {{-- Filtro Estado Envío --}}
                         <div class="input-group shadow-sm flex-nowrap" style="max-width: 240px;">
                             <span class="input-group-text bg-white fw-bold text-muted border-end-0">
@@ -49,7 +66,10 @@
             <button class="btn btn-sm btn-outline-secondary fw-bold shadow-sm" type="button" data-bs-toggle="collapse" data-bs-target="#collapseTablaFlex" aria-expanded="true" aria-controls="collapseTablaFlex">
                 <i class="bi bi-arrows-collapse"></i> Ocultar / Mostrar Tabla
             </button>
-            <div class="d-flex gap-2">
+            <div class="d-flex flex-wrap gap-2">
+                <button type="submit" form="form-flex-etiquetas-bulk" class="btn btn-sm btn-danger px-3 fw-bold shadow-sm" id="btnPrintFlexBulk" disabled>
+                    <i class="bi bi-printer-fill"></i> <span class="d-none d-md-inline">Imprimir Etiquetas</span> (<span id="flexSelectedCount">0</span>)
+                </button>
                 <a href="{{ route('delivery.flex') }}" class="btn btn-sm btn-info text-white px-3 fw-bold shadow-sm">
                     <i class="bi bi-map-fill"></i> <span class="d-none d-md-inline">Rutas de Delivery</span>
                 </a>
@@ -60,11 +80,16 @@
         </div>
         <div class="collapse show" id="collapseTablaFlex">
             <div class="card-body p-0">
+                <form action="{{ route('plataformas.ml.labels.bulk') }}" method="POST" target="_blank" id="form-flex-etiquetas-bulk">
+                    @csrf
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
                         <thead class="bg-light text-muted small text-uppercase">
                             <tr>
-                            <th class="ps-4">Orden</th>
+                            <th class="ps-4" style="width: 38px;">
+                                <input class="form-check-input" type="checkbox" id="checkAllFlex" title="Seleccionar todas las etiquetas imprimibles">
+                            </th>
+                            <th>Orden</th>
                             <th>Comprador</th>
                             <th>Contacto</th>
                             <th style="min-width: 250px;">Dirección de Entrega (Flex)</th>
@@ -72,12 +97,22 @@
                             <th>Productos</th>
                             <th>Estado Envío</th>
                             <th>Fecha Creación</th>
+                            <th class="text-center pe-3">Etiqueta</th>
                         </tr>
                     </thead>
                     <tbody>
                         @forelse($orders as $order)
+                        @php
+                            $puedeImprimir = !empty($order->shipping_id)
+                                && $order->shipping_mode === 'me2'
+                                && in_array($order->shipping_status, ['ready_to_ship', 'shipped'], true)
+                                && $order->status !== 'cancelled';
+                        @endphp
                         <tr>
                             <td class="ps-4">
+                                <input class="form-check-input flex-order-checkbox" type="checkbox" name="shipping_ids[]" value="{{ $order->shipping_id }}" data-seller-id="{{ $order->seller_id }}" {{ $puedeImprimir ? '' : 'disabled' }}>
+                            </td>
+                            <td>
                                 <div class="fw-bold text-dark">{{ $order->ml_order_id }}</div>
                             </td>
                             <td>
@@ -166,7 +201,9 @@
                                     'rescheduled_by_meli' => 'Reprogramado por ML',
                                     'delivery_blocked' => 'Entregado lejos',
                                     'waiting_for_confirmation' => 'Esperando confirmación',
-                                    'refused_delivery' => 'Rechazado'
+                                    'refused_delivery' => 'Rechazado',
+                                    'ready_to_print' => 'Listo para imprimir',
+                                    'printed' => 'Etiqueta impresa'
                                 ];
 
                                 $ss = $order->shipping_status ?? '';
@@ -192,10 +229,19 @@
                                 @endif
                             </td>
                             <td>{{ $order->created_at_ml?->format('d/m/Y H:i') ?? '—' }}</td>
+                            <td class="text-center pe-3">
+                                @if($puedeImprimir)
+                                    <a href="{{ route('plataformas.ml.label', $order->ml_order_id) }}" target="_blank" class="btn btn-sm btn-outline-danger fw-bold text-nowrap" title="Imprimir / Descargar etiqueta PDF">
+                                        <i class="bi bi-printer-fill me-1"></i>Etiqueta
+                                    </a>
+                                @else
+                                    <span class="text-muted small">—</span>
+                                @endif
+                            </td>
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="6" class="text-center py-5 text-muted">
+                            <td colspan="10" class="text-center py-5 text-muted">
                                 <i class="bi bi-inbox fs-1 d-block mb-3 opacity-25"></i>
                                 No se encontraron envíos Flex.
                             </td>
@@ -203,9 +249,10 @@
                         @endforelse
                     </tbody>
                 </table>
+                </div>
+                </form>
             </div>
         </div>
-    </div>
     </div>
 
     <div class="mt-3">

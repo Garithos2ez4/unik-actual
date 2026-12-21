@@ -9,7 +9,7 @@
         }))
     };
 </script>
-<script src="{{ asset('js/create-product-scripts.js') }}?v=1.07"></script>
+<script src="{{ asset('js/create-product-scripts.js') }}?v=1.08"></script>
 <script>
     (function () {
         const inputSearch = document.getElementById('buscadorProductoFantasma');

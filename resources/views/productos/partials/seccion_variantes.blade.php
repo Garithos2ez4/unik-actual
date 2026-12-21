@@ -602,13 +602,18 @@
             ul.innerHTML = '';
             return;
         }
-        fetch(`/productos/searchmodelproduct?query=${encodeURIComponent(query)}&vendibles=1`)
+        const currentId = {{ (int) $producto->idProducto }};
+        const idGrupoActual = {{ (int) $producto->idGrupo }};
+        fetch(`/productos/searchmodelproduct?query=${encodeURIComponent(query)}&vendibles=1&idGrupo=${idGrupoActual}&exclude_padre=${currentId}`)
             .then(r => r.json())
             .then(data => {
                 ul.innerHTML = '';
-                const currentId = {{ (int) $producto->idProducto }};
-                data.forEach(item => {
-                    if (item.idProducto === currentId) return;
+                const items = Array.isArray(data) ? data.filter(item => item.idProducto !== currentId) : [];
+                if (items.length === 0) {
+                    ul.innerHTML = '<li class="list-group-item text-muted small">No se encontraron productos disponibles en este grupo.</li>';
+                    return;
+                }
+                items.forEach(item => {
                     let li = document.createElement('li');
                     li.classList.add('list-group-item', 'list-group-item-action', 'cursor-pointer');
                     li.innerHTML = `<strong>${item.modelo}</strong> - <small class="text-muted">${item.nombreProducto || ''}</small>`;
@@ -740,13 +745,18 @@
             ul.innerHTML = '';
             return;
         }
-        fetch(`/productos/searchmodelproduct?query=${encodeURIComponent(query)}&solo_padres=1`)
+        const currentId = {{ (int) $producto->idProducto }};
+        const idGrupoActual = {{ (int) $producto->idGrupo }};
+        fetch(`/productos/searchmodelproduct?query=${encodeURIComponent(query)}&solo_padres=1&idGrupo=${idGrupoActual}`)
             .then(r => r.json())
             .then(data => {
                 ul.innerHTML = '';
-                const currentId = {{ (int) $producto->idProducto }};
-                data.forEach(item => {
-                    if (item.idProducto === currentId) return;
+                const items = Array.isArray(data) ? data.filter(item => item.idProducto !== currentId) : [];
+                if (items.length === 0) {
+                    ul.innerHTML = '<li class="list-group-item text-muted small">No se encontraron contenedores padre en este grupo.</li>';
+                    return;
+                }
+                items.forEach(item => {
                     const esConfig = String(item.tipo_variante || '').toUpperCase() === 'CONFIGURACION';
                     const badgeTipo = esConfig
                         ? '<span class="badge bg-info text-dark ms-1">RAM/SSD</span>'

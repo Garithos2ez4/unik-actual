@@ -271,11 +271,17 @@ class MercadoLibreController extends Controller
             $query->where('shipping_status', $request->input('shipping_status'));
         }
 
-        $orders = $query->paginate(50);
+        if ($request->filled('seller_id')) {
+            $query->where('seller_id', $request->input('seller_id'));
+        }
+
+        $orders = $query->paginate(50)->appends($request->all());
+        $credentials = MercadoLibreCredential::all();
 
         return view('plataformas.mercadolibre.flex', [
-            'user'   => $userModel,
-            'orders' => $orders,
+            'user'        => $userModel,
+            'orders'      => $orders,
+            'credentials' => $credentials,
         ]);
     }
 
@@ -512,12 +518,18 @@ class MercadoLibreController extends Controller
         }
 
         $query = MercadoLibreOrder::where('shipping_mode', 'me2')
-            ->whereNotIn('logistic_type', ['fulfillment', 'self_service', 'custom'])
+            ->whereNotIn('logistic_type', ['fulfillment', 'custom'])
             ->where('shipping_status', 'ready_to_ship')
             ->where('status', '!=', 'cancelled');
 
         if ($request->filled('seller_id')) {
             $query->where('seller_id', $request->input('seller_id'));
+        }
+
+        if ($request->input('logistic_type') === 'self_service') {
+            $query->where('logistic_type', 'self_service');
+        } elseif ($request->input('logistic_type') === 'non_flex') {
+            $query->where('logistic_type', '!=', 'self_service');
         }
 
         $orders = $query->orderBy('created_at_ml', 'desc')->paginate(50)->appends($request->all());
@@ -527,7 +539,7 @@ class MercadoLibreController extends Controller
             'orders' => $orders,
             'user' => $userModel,
             'credentials' => $credentials,
-            'filtros' => $request->only('seller_id')
+            'filtros' => $request->only('seller_id', 'logistic_type')
         ]);
     }
 
@@ -554,16 +566,28 @@ class MercadoLibreController extends Controller
             return redirect()->back();
         }
 
+        $shippingIds = array_values(array_unique(array_filter(array_map('strval', $shippingIds))));
+
+        if (empty($shippingIds)) {
+            $this->headerService->sendFlashAlerts('Error', 'No se seleccionaron IDs de envío válidos.', 'error', 'btn-danger');
+            return redirect()->back();
+        }
+
         if (count($shippingIds) > 50) {
             $this->headerService->sendFlashAlerts('Error', 'Mercado Libre permite un máximo de 50 etiquetas por consulta.', 'error', 'btn-danger');
             return redirect()->back();
         }
 
-        // Agrupar órdenes por seller_id
-        $orders = MercadoLibreOrder::whereIn('shipping_id', $shippingIds)->get();
+        // Obtener órdenes válidas y agrupar por seller_id
+        $orders = MercadoLibreOrder::whereIn('shipping_id', $shippingIds)
+            ->where('shipping_mode', 'me2')
+            ->where('logistic_type', '!=', 'fulfillment')
+            ->whereIn('shipping_status', ['ready_to_ship', 'shipped'])
+            ->where('status', '!=', 'cancelled')
+            ->get();
 
         if ($orders->isEmpty()) {
-            $this->headerService->sendFlashAlerts('Error', 'Órdenes no encontradas.', 'error', 'btn-danger');
+            $this->headerService->sendFlashAlerts('Error', 'Las órdenes seleccionadas no están habilitadas para imprimir etiqueta (requieren me2 y estado listo para enviar o enviado).', 'error', 'btn-danger');
             return redirect()->back();
         }
 
@@ -575,9 +599,10 @@ class MercadoLibreController extends Controller
         }
 
         $sellerId = $groupedBySeller->keys()->first();
+        $validShippingIds = $orders->pluck('shipping_id')->unique()->values()->all();
 
         try {
-            $pdfContent = $this->mlApi->downloadShipmentLabel($sellerId, $shippingIds);
+            $pdfContent = $this->mlApi->downloadShipmentLabel($sellerId, $validShippingIds);
 
             return response($pdfContent, 200, [
                 'Content-Type' => 'application/pdf',

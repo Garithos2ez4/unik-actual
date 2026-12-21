@@ -72,16 +72,22 @@ class MonitoresCategoryMapper extends AbstractCategorySpecMapper
             str_contains($titulo, 'TECLADO') || str_contains($titulo, 'AURICULAR') || str_contains($titulo, 'AUDIFONO');
 
         if (!$esMochilaOMaleta && !$esPeriferico) {
+            $fuenteSoporte = $titulo . ' ' . $name;
             if (
-                str_contains($titulo, 'SOPORTE PARA MONITOR') ||
-                str_contains($titulo, 'SOPORTE DE MONITOR') ||
-                str_contains($titulo, 'SOPORTE PARA TV') ||
-                str_contains($titulo, 'SOPORTE DE TV') ||
-                str_contains($titulo, 'BRAZO PARA MONITOR') ||
-                str_contains($titulo, 'RACK PARA') ||
+                str_contains($fuenteSoporte, 'SOPORTE PARA MONITOR') ||
+                str_contains($fuenteSoporte, 'SOPORTE DE MONITOR') ||
+                str_contains($fuenteSoporte, 'SOPORTE PARA TV') ||
+                str_contains($fuenteSoporte, 'SOPORTE DE TV') ||
+                str_contains($fuenteSoporte, 'BRAZO PARA MONITOR') ||
+                str_contains($fuenteSoporte, 'STAND PARA MONITOR') ||
+                str_contains($fuenteSoporte, 'MOUNTING BRACKET') ||
+                str_contains($fuenteSoporte, 'RACK PARA') ||
+                str_contains($fuenteSoporte, 'RACK MOVIL') ||
+                str_contains($fuenteSoporte, 'RACK DE PARED') ||
+                str_contains($fuenteSoporte, 'SOPORTE MOVIL') ||
                 str_contains($subDeltron, 'RACKS PARA') ||
-                ((str_contains($catDeltron, 'MONITOR') || str_contains($subDeltron, 'MONITOR') || str_contains($catDeltron, 'TELEVISOR') || str_contains($subDeltron, 'TELEVISOR') || str_contains($catDeltron, 'RACK')) &&
-                 preg_match('/\b(RACK|RACKS|SOPORTE)\b/i', $titulo))
+                ((str_contains($catDeltron, 'MONITOR') || str_contains($subDeltron, 'MONITOR') || str_contains($catDeltron, 'TELEVISOR') || str_contains($subDeltron, 'TELEVISOR') || str_contains($catDeltron, 'RACK') || str_contains($catDeltron, 'DIGITAL SIGNAGE')) &&
+                 preg_match('/\b(RACK|RACKS|SOPORTE|STAND|BRACKET)\b/i', $fuenteSoporte))
             ) {
                 return self::GRUPO_SOPORTE_RACK;
             }
@@ -121,13 +127,38 @@ class MonitoresCategoryMapper extends AbstractCategorySpecMapper
         $titulo     = $context['titulo'] ?? '';
         $name       = $context['name'] ?? '';
 
+        $esSubcategoriaAccesorio = (
+            str_contains($subDeltron, 'ACCESORIO') ||
+            (bool) preg_match('/(?:,\s*|\b)ACC\b/i', $subDeltron)
+        );
+
+        if ($esSubcategoriaAccesorio) {
+            return null;
+        }
+
+        $fuenteAccesorio = $titulo . ' ' . $name;
+        $esMonitorExplicito = str_contains($titulo, 'MONITOR') || str_contains($fuenteAccesorio, 'PANT. INTERACTIVA') || str_contains($fuenteAccesorio, 'PIZARRA');
+
         $esAccesorioNoMonitor = (
-            str_contains($titulo, 'IDEASHARE') ||
-            str_contains($titulo, 'TRANSFERENCIA DE MEDIOS') ||
-            str_contains($titulo, 'DONGLE') ||
-            str_contains($titulo, 'ADAPTADOR') ||
-            str_contains($titulo, 'CABLE ')
-        ) && !str_contains($titulo, 'MONITOR');
+            str_contains($fuenteAccesorio, 'IDEASHARE') ||
+            str_contains($fuenteAccesorio, 'TRANSFERENCIA DE MEDIOS') ||
+            str_contains($fuenteAccesorio, 'DONGLE') ||
+            str_contains($fuenteAccesorio, 'ADAPTADOR') ||
+            str_contains($fuenteAccesorio, 'CABLE ') ||
+            str_contains($fuenteAccesorio, 'CONTROLADOR') ||
+            str_contains($fuenteAccesorio, 'CONTROLLER') ||
+            str_contains($fuenteAccesorio, 'CONTROL REMOTO') ||
+            str_contains($fuenteAccesorio, 'USB RECEIVER') ||
+            str_contains($fuenteAccesorio, 'RECEPTOR USB') ||
+            str_contains($fuenteAccesorio, 'MAINTENANCE CARD') ||
+            str_contains($fuenteAccesorio, 'MAIN CARD') ||
+            str_contains($fuenteAccesorio, 'SOFTWARE') ||
+            str_contains($fuenteAccesorio, 'LICENCIA') ||
+            str_contains($fuenteAccesorio, 'EXTENSOR') ||
+            str_contains($fuenteAccesorio, 'MOUNTING BRACKET') ||
+            str_contains($fuenteAccesorio, 'STAND PARA') ||
+            (bool) preg_match('/\bOPS\b/i', $fuenteAccesorio)
+        ) && !$esMonitorExplicito;
 
         if ($esAccesorioNoMonitor) {
             return null;

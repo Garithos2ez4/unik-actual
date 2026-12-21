@@ -349,22 +349,22 @@
                         <i class="bi bi-images me-1"></i> Completar fotos
                     </button>
                 </div>
-                <label for="desc-producto" class="form-label"><i class="bi bi-exclamation-circle-fill" data-bs-toggle="tooltip" data-bs-placement="top" title="Las imagenes se actualizan inmediatamente"></i> Imagenes permitidas unicamente en formato 800 x 800 px o 1000 x 1000 px (1:1)</label>
+                <label for="desc-producto" class="form-label"><i class="bi bi-exclamation-circle-fill" data-bs-toggle="tooltip" data-bs-placement="top" title="Las imagenes se actualizan inmediatamente"></i> Imagenes permitidas unicamente en formato 800 x 800 px o 1000 x 1000 px (1:1) · JPG, PNG o WEBP (no .avif)</label>
                 <div class="row">
                     <div class="col-6 mb-3 img-div" id="previewImage1" data-bs-toggle="tooltip" data-bs-placement="top" title="Imagen de cabecera">
-                        <input class="d-none input-edit img-input" name="imgone" type="file" accept="image/*" id="imgone-product" disabled>
+                        <input class="d-none input-edit img-input" name="imgone" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" id="imgone-product" disabled>
                         <img src="{{$producto->publicImages()[0]}}" onerror="this.onerror=null;this.src='{{ asset('storage/noimagen.webp') }}';" alt="Click to upload" id="triggerImage1" class="w-100 border border-secondary rounded-3 img-preview" style="cursor: pointer; aspect-ratio: 1/1; object-fit: contain; background: #fff;">
                     </div>
                     <div class="col-6 mb-3 img-div" id="previewImage2">
-                        <input class="d-none input-edit img-input" name="imgtwo" type="file" accept="image/*" id="imgtwo-product" disabled>
+                        <input class="d-none input-edit img-input" name="imgtwo" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" id="imgtwo-product" disabled>
                         <img src="{{$producto->publicImages()[1]}}" onerror="this.onerror=null;this.src='{{ asset('storage/noimagen.webp') }}';" alt="Click to upload" id="triggerImage2" class="w-100 border border-secondary rounded-3 img-preview" style="cursor: pointer; aspect-ratio: 1/1; object-fit: contain; background: #fff;">
                     </div>
                     <div class="col-6 img-div" id="previewImage3">
-                        <input class="d-none input-edit img-input" name="imgtree" type="file" accept="image/*" id="imgtree-product" disabled>
+                        <input class="d-none input-edit img-input" name="imgtree" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" id="imgtree-product" disabled>
                         <img src="{{$producto->publicImages()[2]}}" onerror="this.onerror=null;this.src='{{ asset('storage/noimagen.webp') }}';" alt="Click to upload" id="triggerImage3" class="w-100 border border-secondary rounded-3 img-preview" style="cursor: pointer; aspect-ratio: 1/1; object-fit: contain; background: #fff;">
                     </div>
                     <div class="col-6 img-div" id="previewImage4">
-                        <input class="d-none input-edit img-input" name="imgfour" type="file" accept="image/*" id="imgfour-product" disabled>
+                        <input class="d-none input-edit img-input" name="imgfour" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" id="imgfour-product" disabled>
                         <img src="{{$producto->publicImages()[3]}}" onerror="this.onerror=null;this.src='{{ asset('storage/noimagen.webp') }}';" alt="Click to upload" id="triggerImage4" class="w-100 border border-secondary rounded-3 img-preview" style="cursor: pointer; aspect-ratio: 1/1; object-fit: contain; background: #fff;">
                     </div>
                 </div>
@@ -438,7 +438,7 @@
             parseFloat("{{ optional($producto->liquidacion)->precio_liquidacion }}") : null
     };
 </script>
-<script src="{{ asset('js/update-product-scripts.js') }}?v=1.07"></script>
+<script src="{{ asset('js/update-product-scripts.js') }}?v=1.08"></script>
 @include('productos.logic.producto_scripts')
 @include('productos.logic.producto_reemplazar')
 

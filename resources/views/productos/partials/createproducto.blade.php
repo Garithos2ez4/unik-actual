@@ -417,7 +417,7 @@
 
                 <div class="row">
                     <div class="col-6 mb-3 img-div" id="previewImage1" data-bs-toggle="tooltip" data-bs-placement="top" title="Imagen de cabecera">
-                        <input class="d-none img-input" name="imgone" type="file" accept="image/*" id="imgone-product" onchange="changeImage(event,this,'previewImage1','triggerImage1'); onUserSlotReplaced(1);">
+                        <input class="d-none img-input" name="imgone" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" id="imgone-product" onchange="changeImage(event,this,'previewImage1','triggerImage1'); onUserSlotReplaced(1);">
                         <div class="position-relative">
                             <img src="{{ !empty($deltronImages[0]) ? $deltronImages[0] : asset('storage/1000x1000image.webp') }}" alt="Click to upload" id="triggerImage1" class="w-100 border border-secondary rounded-3 img-preview" style="cursor: pointer; object-fit: cover;">
                             @if(!empty($deltronImages[0]))
@@ -434,7 +434,7 @@
                     </div>
 
                     <div class="col-6 mb-3 img-div" id="previewImage2">
-                        <input class="d-none img-input" name="imgtwo" type="file" accept="image/*" id="imgtwo-product" onchange="changeImage(event,this,'previewImage2','triggerImage2'); onUserSlotReplaced(2);">
+                        <input class="d-none img-input" name="imgtwo" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" id="imgtwo-product" onchange="changeImage(event,this,'previewImage2','triggerImage2'); onUserSlotReplaced(2);">
                         <div class="position-relative">
                             <img src="{{ !empty($deltronImages[1]) ? $deltronImages[1] : asset('storage/1000x1000image.webp') }}" alt="Click to upload" id="triggerImage2" class="w-100 border border-secondary rounded-3 img-preview" style="cursor: pointer; object-fit: cover;">
                             @if(!empty($deltronImages[1]))
@@ -451,7 +451,7 @@
                     </div>
 
                     <div class="col-6 img-div" id="previewImage3">
-                        <input class="d-none img-input" name="imgtree" type="file" accept="image/*" id="imgtree-product" onchange="changeImage(event,this,'previewImage3','triggerImage3'); onUserSlotReplaced(3);">
+                        <input class="d-none img-input" name="imgtree" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" id="imgtree-product" onchange="changeImage(event,this,'previewImage3','triggerImage3'); onUserSlotReplaced(3);">
                         <div class="position-relative">
                             <img src="{{ !empty($deltronImages[2]) ? $deltronImages[2] : asset('storage/1000x1000image.webp') }}" alt="Click to upload" id="triggerImage3" class="w-100 border border-secondary rounded-3 img-preview" style="cursor: pointer; object-fit: cover;">
                             @if(!empty($deltronImages[2]))
@@ -468,7 +468,7 @@
                     </div>
 
                     <div class="col-6 img-div" id="previewImage4">
-                        <input class="d-none img-input" name="imgfour" type="file" accept="image/*" id="imgfour-product" onchange="changeImage(event,this,'previewImage4','triggerImage4'); onUserSlotReplaced(4);">
+                        <input class="d-none img-input" name="imgfour" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" id="imgfour-product" onchange="changeImage(event,this,'previewImage4','triggerImage4'); onUserSlotReplaced(4);">
                         <div class="position-relative">
                             <img src="{{ !empty($deltronImages[3]) ? $deltronImages[3] : asset('storage/1000x1000image.webp') }}" alt="Click to upload" id="triggerImage4" class="w-100 border border-secondary rounded-3 img-preview" style="cursor: pointer; object-fit: cover;">
                             @if(!empty($deltronImages[3]))

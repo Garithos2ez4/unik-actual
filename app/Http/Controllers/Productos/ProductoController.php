@@ -364,6 +364,18 @@ class ProductoController extends Controller
             $queryBuilder->reemplazables();
         }
 
+        if ($request->filled('idGrupo')) {
+            $queryBuilder->where('idGrupo', (int) $request->input('idGrupo'));
+        }
+
+        if ($request->filled('exclude_padre')) {
+            $excludePadreId = (int) $request->input('exclude_padre');
+            $queryBuilder->where(function ($q) use ($excludePadreId) {
+                $q->whereNull('idProductoPadre')
+                    ->orWhere('idProductoPadre', '!=', $excludePadreId);
+            });
+        }
+
         $incluirVarianteInfo = $request->boolean('solo_padres', false)
             || $request->boolean('vendibles', false)
             || $request->boolean('no_padre', false);
@@ -878,6 +890,22 @@ class ProductoController extends Controller
                         $arrayProduct['videoUrl2'] = $videoId2 ?: null;
                     }
 
+                    foreach (['imgone', 'imgtwo', 'imgtree', 'imgfour'] as $campoImg) {
+                        if ($request->hasFile($campoImg)) {
+                            $fileImg = $request->file($campoImg);
+                            $extImg = strtolower((string) $fileImg->getClientOriginalExtension());
+                            $mimeImg = strtolower((string) $fileImg->getMimeType());
+                            if (
+                                $extImg === 'avif'
+                                || $mimeImg === 'image/avif'
+                                || !in_array($extImg, ['jpg', 'jpeg', 'png', 'webp'], true)
+                                || ($mimeImg !== '' && !in_array($mimeImg, ['image/jpeg', 'image/png', 'image/webp'], true))
+                            ) {
+                                throw new \Exception('Formato de imagen no permitido (no se acepta .avif). Solo se permiten JPG, PNG o WEBP.');
+                            }
+                        }
+                    }
+
                     $this->productoService->updateProduct(decrypt($idProducto), $arrayProduct, $request->file('imgone'), $request->file('imgtwo'), $request->file('imgtree'), $request->file('imgfour'));
 
                     if (!is_null($stock)) {
@@ -1326,6 +1354,16 @@ class ProductoController extends Controller
 
         if ($hijo->es_padre && $hijo->variantes()->exists()) {
             $this->headerService->sendFlashAlerts('Error', 'El producto hijo ya tiene variantes asociadas. Desvincula sus variantes primero.', 'warning', 'btn-danger');
+            return back();
+        }
+
+        if ((int) $hijo->idGrupo !== (int) $padre->idGrupo) {
+            $this->headerService->sendFlashAlerts(
+                'Grupo incompatible',
+                'Solo se pueden vincular productos hijos que pertenezcan al mismo grupo que el producto padre.',
+                'warning',
+                'btn-warning'
+            );
             return back();
         }
 
