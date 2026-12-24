@@ -42,6 +42,7 @@ class LaptopSeguimientoController extends Controller
             'responsable'        => $request->query('responsable', ''),
             'solo_vencidos'      => $request->boolean('solo_vencidos'),
             'vinculo'            => $request->query('vinculo', ''),
+            'teclado'            => $request->query('teclado', ''),
             'mostrar_ocultos'    => $request->boolean('mostrar_ocultos'),
         ];
 
@@ -176,6 +177,12 @@ class LaptopSeguimientoController extends Controller
 
         if ($seg->idProducto) {
             $this->service->sincronizarConInventarioProveedor($seg);
+            if ($this->service->tieneProveedorSoloIngles($proveedoresData)) {
+                \App\Models\Catalogo\DetalleProducto::updateOrCreate(
+                    ['idProducto' => $seg->idProducto],
+                    ['teclado_ingles' => true]
+                );
+            }
         }
 
         return redirect()->route('laptops.seguimiento.index')->with([
@@ -205,6 +212,12 @@ class LaptopSeguimientoController extends Controller
 
             if ($seg->idProducto) {
                 $this->service->sincronizarConInventarioProveedor($seg);
+                if (in_array($idProv, [48, 22], true) && !empty($provs[$idProv]['valor'])) {
+                    \App\Models\Catalogo\DetalleProducto::updateOrCreate(
+                        ['idProducto' => $seg->idProducto],
+                        ['teclado_ingles' => true]
+                    );
+                }
             }
         } elseif ($campo === 'toggle_cuenta_ml') {
             $idCuenta = (int) $valor;
@@ -265,7 +278,26 @@ class LaptopSeguimientoController extends Controller
             $seg->save();
             if ($seg->idProducto) {
                 $this->service->sincronizarConInventarioProveedor($seg);
+                if (in_array($idProv, [48, 22], true) && !empty($provs[$idProv]['valor'])) {
+                    \App\Models\Catalogo\DetalleProducto::updateOrCreate(
+                        ['idProducto' => $seg->idProducto],
+                        ['teclado_ingles' => true]
+                    );
+                }
             }
+        } elseif ($campo === 'teclado_ingles') {
+            if (!$seg->idProducto) {
+                return response()->json([
+                    'ok' => false,
+                    'message' => 'Este modelo aún no está vinculado a un Producto del catálogo.',
+                ], 422);
+            }
+            $esIngles = (bool) $valor;
+            \App\Models\Catalogo\DetalleProducto::updateOrCreate(
+                ['idProducto' => $seg->idProducto],
+                ['teclado_ingles' => $esIngles]
+            );
+            $tecladoInglesResp = $esIngles;
         } elseif (in_array($campo, ['modelo', 'serie', 'tamano', 'frecuencia', 'procesador', 'ram', 'disco', 'video', 'part_number', 'stock_texto', 'stock_unik', 'observacion'], true)) {
             $seg->{$campo} = trim((string) $valor) !== '' ? trim((string) $valor) : null;
             if ($campo === 'procesador') {
@@ -286,6 +318,7 @@ class LaptopSeguimientoController extends Controller
             'proveedores_data' => $seg->proveedores_data,
             'cuentas_ml_data'  => $seg->cuentas_ml_data,
             'idProducto'       => $seg->idProducto,
+            'teclado_ingles'   => $tecladoInglesResp ?? null,
             'ml'               => $mlResult ?? null,
         ]);
     }
@@ -379,6 +412,7 @@ class LaptopSeguimientoController extends Controller
             'responsable'        => $request->query('responsable', ''),
             'solo_vencidos'      => $request->boolean('solo_vencidos'),
             'vinculo'            => $request->query('vinculo', ''),
+            'teclado'            => $request->query('teclado', ''),
         ];
 
         $spreadsheet = $this->service->exportarExcel($filtros);

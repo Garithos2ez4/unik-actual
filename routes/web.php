@@ -115,6 +115,7 @@ Route::middleware(['validate.session'])->group(function () {
     Route::get('/dashboard/logistica/delivery-flex/buscar-clientes', [DeliveryFlexController::class, 'searchClientes'])->name('delivery.flex.searchClientes');
     Route::get('/dashboard/logistica/delivery-flex/manual/{id}', [DeliveryFlexController::class, 'getManual'])->name('delivery.flex.getManual');
     Route::post('/dashboard/logistica/delivery-flex/update-delivery-info/{orderId}', [DeliveryFlexController::class, 'updateDeliveryInfo'])->name('delivery.flex.updateDeliveryInfo');
+    Route::post('/dashboard/logistica/delivery-flex/update-pin/{orderId}', [DeliveryFlexController::class, 'updatePin'])->name('delivery.flex.updatePin');
     Route::get('/dashboard/logistica/delivery-flex/pdf/{zona}', [DeliveryFlexController::class, 'downloadPdf'])->name('delivery.flex.pdf');
 
     Route::get('/dashboard/herramientas/scraper-falabella', [AnalyticsFallabellaController::class, 'scraperFalabella'])->name('dashboard.herramientas.scraper_falabella');

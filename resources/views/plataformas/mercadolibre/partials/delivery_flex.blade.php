@@ -126,7 +126,13 @@
                                         <small class="text-muted" id="phone-text-{{ $entrega['order_id'] }}">
                                             <i class="bi bi-telephone-fill me-1"></i>{{ !empty($entrega['telefono']) ? $entrega['telefono'] : 'Sin teléfono' }}
                                         </small>
-                                        <button class="btn btn-sm btn-link p-0 ms-2 text-primary" onclick="editPhone('{{ $entrega['order_id'] }}', '{{ $entrega['telefono'] ?? '' }}', '{{ addslashes($entrega['nota'] ?? '') }}', '{{ addslashes($entrega['delivery_note'] ?? '') }}')" title="Editar Información">
+                                        <button type="button" class="btn btn-sm btn-link p-0 ms-2 text-primary"
+                                            data-order-id="{{ $entrega['order_id'] }}"
+                                            data-phone="{{ $entrega['telefono'] ?? '' }}"
+                                            data-note="{{ $entrega['nota'] ?? '' }}"
+                                            data-delivery-note="{{ $entrega['delivery_note'] ?? '' }}"
+                                            onclick="editPhone(this.dataset.orderId, this.dataset.phone, this.dataset.note, this.dataset.deliveryNote)"
+                                            title="Editar Información">
                                             <i class="bi bi-pencil-square" style="font-size: 0.9rem;"></i>
                                         </button>
                                         <i class="bi bi-chat-left-text-fill text-warning ms-2 {{ empty($entrega['nota']) ? 'd-none' : '' }}" id="note-icon-{{ $entrega['order_id'] }}" title="Palabra clave: {{ $entrega['nota'] ?? '' }}" style="font-size: 0.9rem;"></i>
@@ -158,6 +164,24 @@
                                     <span class="d-block" style="font-size: 0.9em; max-width: 250px; margin: 0 auto; white-space: normal;">
                                         <i class="bi bi-pin-map text-danger me-1"></i> {{ $entrega['destino'] }}
                                     </span>
+                                    @if(($entrega['tipo'] ?? 'ml') === 'ml')
+                                    <div class="mt-1 d-flex flex-column align-items-center gap-1">
+                                        @if(!empty($entrega['pin_corregido']))
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 10px;">
+                                            <i class="bi bi-check-circle me-1"></i>Ubicación corregida
+                                        </span>
+                                        @endif
+                                        <button type="button" class="btn btn-sm btn-link p-0 text-decoration-none" style="font-size: 11px;"
+                                            data-order-id="{{ $entrega['order_id'] }}"
+                                            data-lat="{{ $entrega['lat'] }}"
+                                            data-lng="{{ $entrega['lng'] }}"
+                                            data-destino="{{ $entrega['destino'] }}"
+                                            onclick="openPinModal(this)"
+                                            title="Corregir ubicación en el mapa">
+                                            <i class="bi bi-geo-alt me-1"></i>Corregir ubicación
+                                        </button>
+                                    </div>
+                                    @endif
                                 </td>
                                 <td>
                                     @if($entrega['distancia_km'])
@@ -334,6 +358,12 @@
                             <input type="text" class="form-control" id="manualDireccion" placeholder="Ej. Av. Los Pinos 123, Miraflores" autocomplete="off" required>
                         </div>
 
+                        <!-- Nota / Horario de Entrega -->
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Nota / Horario de Entrega <span class="text-muted fw-normal small">(Opcional)</span></label>
+                            <input type="text" class="form-control" id="manualDeliveryNote" maxlength="255" placeholder="Ej: Llamar antes de llegar, dejar en recepción, solo hasta 5:00 PM...">
+                        </div>
+
                         <!-- Mapa -->
                         <div class="col-12 manual-solo-domicilio">
                             <div id="manualModalMap" class="border"></div>
@@ -390,6 +420,40 @@
 </div>
 
 @include('envios.components.modal_new_cliente')
+
+<!-- Modal para corregir la ubicación (pin) de una orden ML -->
+<div class="modal fade" id="modalCorregirPin" tabindex="-1" aria-labelledby="modalCorregirPinLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-primary text-white border-0">
+                <h5 class="modal-title" id="modalCorregirPinLabel">
+                    <i class="bi bi-geo-alt-fill me-2"></i>Corregir Ubicación de Entrega
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <input type="hidden" id="pinOrderId">
+                <input type="hidden" id="pinLat">
+                <input type="hidden" id="pinLng">
+                <p class="mb-2 small text-muted">
+                    Dirección registrada en Mercado Libre: <strong class="text-dark" id="pinDestinoTexto"></strong>
+                </p>
+                <input type="text" class="form-control mb-2" id="pinBuscarDireccion" placeholder="Buscar dirección (ej. Jirón Santa Paula 139, Pueblo Libre)" autocomplete="off">
+                <div id="pinModalMap" class="border rounded" style="height: 380px;"></div>
+                <div class="d-flex justify-content-between mt-2">
+                    <small class="text-muted">Busca la dirección, arrastra el marcador o haz clic en el mapa.</small>
+                    <small class="text-muted" id="pinCoordsTexto"></small>
+                </div>
+            </div>
+            <div class="modal-footer border-0 bg-light">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary fw-bold" id="btnGuardarPin" onclick="savePin()">
+                    <i class="bi bi-save me-1"></i>Guardar Ubicación
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
 @include('plataformas.mercadolibre.logic.delivery_flex')

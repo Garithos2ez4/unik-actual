@@ -30,6 +30,7 @@ class ProductoResource extends JsonResource
             'estadoProductoWeb' => $this->estadoProductoWeb,
             'solo_venta_online' => (bool) ($this->DetalleProducto?->solo_venta_online ?? false),
             'plazo_entrega_online' => $this->DetalleProducto?->plazo_entrega_online,
+            'teclado_ingles' => (bool) ($this->DetalleProducto?->teclado_ingles ?? false),
             'garantia' => $this->garantia,
             'descripcionProducto' => $this->descripcionProducto,
             'imagenes' => array_values(array_filter([

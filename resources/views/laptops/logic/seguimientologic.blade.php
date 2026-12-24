@@ -50,6 +50,37 @@
         await guardarCeldaInline(id, 'fecha_hoy', 1);
     }
 
+    async function toggleTecladoIngles(id, badgeEl) {
+        const actual = badgeEl.dataset.ingles === '1';
+        const nuevo = !actual;
+        try {
+            const res = await fetch(`{{ url('dashboard/laptops/seguimiento') }}/${id}/inline`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({
+                    campo: 'teclado_ingles',
+                    valor: nuevo ? 1 : 0
+                })
+            });
+            const data = await res.json();
+            if (data.ok) {
+                const esIngles = !!data.teclado_ingles;
+                badgeEl.dataset.ingles = esIngles ? '1' : '0';
+                badgeEl.textContent = esIngles ? 'EN' : 'ES';
+                badgeEl.title = `Teclado ${esIngles ? 'Inglés' : 'Español'} (Clic para cambiar)`;
+                badgeEl.classList.toggle('bg-warning', esIngles);
+                badgeEl.classList.toggle('text-dark', esIngles);
+                badgeEl.classList.toggle('bg-success', !esIngles);
+            }
+        } catch (e) {
+            console.error('Error actualizando idioma de teclado:', e);
+        }
+    }
+
     async function toggleCuentaMl(id, idCuenta, pillEl) {
         try {
             const res = await fetch(`{{ url('dashboard/laptops/seguimiento') }}/${id}/inline`, {

@@ -74,6 +74,7 @@ class DeltronBatchImportService
 
         $importados = [];
         $errores = [];
+        $omitidos = [];
 
         foreach ($itemsAImportar as $itemData) {
             $sku = strtoupper(trim($itemData['sku'] ?? ''));
@@ -83,6 +84,10 @@ class DeltronBatchImportService
 
             $replaceTargetId = !empty($itemData['replace_id']) ? (int) $itemData['replace_id'] : null;
             if ($this->existeDuplicadoEnCaliente($sku, $itemData, $replaceTargetId)) {
+                $omitidos[] = [
+                    'sku' => $sku,
+                    'motivo' => 'Ya existe un producto registrado con este SKU o Part Number.',
+                ];
                 continue;
             }
 
@@ -108,7 +113,11 @@ class DeltronBatchImportService
                     $nombreCategoria = $grupoObj && $grupoObj->CategoriaProducto ? $grupoObj->CategoriaProducto->nombreCategoria : null;
 
                     $idMarca = (int) ($itemData['idMarca'] ?? 1);
-                    $pn = substr(DeltronTextHelper::cleanDeltronText($itemData['part_number'] ?? $sku), 0, 50);
+                    $pnOriginal = substr(DeltronTextHelper::cleanDeltronText($itemData['part_number'] ?? $sku), 0, 50);
+                    $esVarianteColor = !empty($itemData['es_variante']) && !empty($itemData['valor_variante']);
+                    $pn = $esVarianteColor
+                        ? DeltronTextHelper::formatearPartNumberVarianteColor($pnOriginal, $itemData['valor_variante'])
+                        : $pnOriginal;
 
                     // Validar unicidad de modelo igual que en ProductoController / ProductoService
                     $modeloBase = trim((string) ($itemData['modelo_real'] ?? '')) ?: ($pn ?: $sku);
@@ -165,7 +174,7 @@ class DeltronBatchImportService
                         $idMarca,
                         $idGrupo,
                         $nombreGrupo,
-                        $pn,
+                        $pnOriginal,
                         $nombre,
                         $precioDolar,
                         $itemsAImportar,
@@ -290,7 +299,7 @@ class DeltronBatchImportService
                     \App\Models\Catalogo\ProductoVarianteConfig::where('idProducto', $idProducto)->delete();
 
                     // 3-5. Persistir inventario físico local, Inventario_Proveedor y SKU proveedor
-                    $this->persistirInventarioYProveedor($idProducto, $sku, $pn, $itemData, $ghostProd, $almacenes);
+                    $this->persistirInventarioYProveedor($idProducto, $sku, $pnOriginal, $itemData, $ghostProd, $almacenes);
 
                     // 6. Autollenar especificaciones desde caché local
                     $this->autollenarEspecificacionesSoloCache($prod, $sku);
@@ -325,15 +334,14 @@ class DeltronBatchImportService
             'importados_count' => count($importados),
             'importados' => $importados,
             'errores' => $errores,
+            'omitidos' => $omitidos,
         ];
     }
 
     protected function existeDuplicadoEnCaliente(string $sku, array $itemData, ?int $replaceTargetId): bool
     {
         $pnItem = trim($itemData['part_number'] ?? '');
-        $cleanPnItem = preg_replace('/[^A-Z0-9]/', '', strtoupper($pnItem));
-        $basePnItem = DeltronTextHelper::limpiarSufijoPartNumber($pnItem);
-        $cleanBasePnItem = preg_replace('/[^A-Z0-9]/', '', strtoupper($basePnItem));
+        $esVarianteColor = !empty($itemData['es_variante']) && !empty($itemData['valor_variante']);
 
         $duplicado = Producto::where('modelo', $sku)
             ->when($replaceTargetId, fn($q) => $q->where('idProducto', '!=', $replaceTargetId))
@@ -344,18 +352,37 @@ class DeltronBatchImportService
                 })
                 ->exists();
 
-        if (!$duplicado && !empty($cleanPnItem)) {
-            $duplicado = Producto::where(function ($q) use ($pnItem, $cleanPnItem, $cleanBasePnItem) {
-                $q->where('partNumber', $pnItem);
+        if (!$duplicado && $pnItem !== '') {
+            if ($esVarianteColor) {
+                $pnVar = DeltronTextHelper::formatearPartNumberVarianteColor($pnItem, $itemData['valor_variante']);
+                $cleanPnVar = preg_replace('/[^A-Z0-9]/', '', strtoupper($pnVar));
+                if (!empty($cleanPnVar)) {
+                    $duplicado = Producto::where(function ($q) use ($pnVar, $cleanPnVar) {
+                        $q->where('partNumber', $pnVar)
+                            ->orWhereRaw("UPPER(REPLACE(REPLACE(REPLACE(REPLACE(partNumber, '-', ''), '_', ''), ' ', ''), '/', '')) = ?", [$cleanPnVar]);
+                    })
+                        ->when($replaceTargetId, fn($q) => $q->where('idProducto', '!=', $replaceTargetId))
+                        ->exists();
+                }
+            } else {
+                $cleanPnItem = preg_replace('/[^A-Z0-9]/', '', strtoupper($pnItem));
+                $basePnItem = DeltronTextHelper::limpiarSufijoPartNumber($pnItem);
+                $cleanBasePnItem = preg_replace('/[^A-Z0-9]/', '', strtoupper($basePnItem));
+
                 if (!empty($cleanPnItem)) {
-                    $q->orWhereRaw("UPPER(REPLACE(REPLACE(REPLACE(REPLACE(partNumber, '-', ''), '_', ''), ' ', ''), '/', '')) = ?", [$cleanPnItem]);
+                    $duplicado = Producto::where(function ($q) use ($pnItem, $cleanPnItem, $cleanBasePnItem) {
+                        $q->where('partNumber', $pnItem);
+                        if (!empty($cleanPnItem)) {
+                            $q->orWhereRaw("UPPER(REPLACE(REPLACE(REPLACE(REPLACE(partNumber, '-', ''), '_', ''), ' ', ''), '/', '')) = ?", [$cleanPnItem]);
+                        }
+                        if (!empty($cleanBasePnItem)) {
+                            $q->orWhereRaw("UPPER(REPLACE(REPLACE(REPLACE(REPLACE(partNumber, '-', ''), '_', ''), ' ', ''), '/', '')) = ?", [$cleanBasePnItem]);
+                        }
+                    })
+                        ->when($replaceTargetId, fn($q) => $q->where('idProducto', '!=', $replaceTargetId))
+                        ->exists();
                 }
-                if (!empty($cleanBasePnItem)) {
-                    $q->orWhereRaw("UPPER(REPLACE(REPLACE(REPLACE(REPLACE(partNumber, '-', ''), '_', ''), ' ', ''), '/', '')) = ?", [$cleanBasePnItem]);
-                }
-            })
-                ->when($replaceTargetId, fn($q) => $q->where('idProducto', '!=', $replaceTargetId))
-                ->exists();
+            }
         }
 
         return $duplicado;
@@ -382,9 +409,15 @@ class DeltronBatchImportService
         $nombrePadre = !empty($itemData['nombre_padre']) ? trim($itemData['nombre_padre']) : $nombre;
         $modeloBase = !empty($itemData['modelo_base']) ? trim($itemData['modelo_base']) : $basePn;
 
+        $cleanBasePn = preg_replace('/[^A-Z0-9]/', '', strtoupper($basePn));
         $padre = Producto::where('es_padre', 1)
-            ->where('partNumber', $basePn)
             ->where('idMarca', $idMarca)
+            ->where(function ($q) use ($basePn, $cleanBasePn) {
+                $q->where('partNumber', $basePn);
+                if (!empty($cleanBasePn)) {
+                    $q->orWhereRaw("UPPER(REPLACE(REPLACE(REPLACE(REPLACE(partNumber, '-', ''), '_', ''), ' ', ''), '/', '')) = ?", [$cleanBasePn]);
+                }
+            })
             ->first();
 
         if ($padre) {

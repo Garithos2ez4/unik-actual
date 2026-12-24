@@ -110,7 +110,7 @@ class LaptopSeguimientoService
     }
 
     /**
-     * Parsea el texto de la columna R (CUENTA ML) como "UNIK/GAMING/UP" o "LIZ / UNIK"
+     * Parsea el texto de la columna R (CUENTA ML) como "UNIK/GAMING/UP"
      * y devuelve los IDs de CuentasPlataforma y las siglas normalizadas.
      */
     public function parsearCuentasMl(?string $raw): array
@@ -546,12 +546,36 @@ class LaptopSeguimientoService
     }
 
     /**
+     * Indica si el arreglo de proveedores tiene stock/presencia en ALC (48) o ASIA (22),
+     * que solo venden laptops con teclado en inglés.
+     */
+    public function tieneProveedorSoloIngles(array $provs): bool
+    {
+        $alc = trim((string) ($provs[48]['valor'] ?? $provs['48']['valor'] ?? ''));
+        $asia = trim((string) ($provs[22]['valor'] ?? $provs['22']['valor'] ?? ''));
+        return $alc !== '' || $asia !== '';
+    }
+
+    /**
+     * Determina si un registro de seguimiento corresponde a una laptop con teclado en inglés:
+     * ya sea porque su Producto vinculado tiene `DetalleProducto.teclado_ingles = true`
+     * o porque está en los proveedores ALC (48) / ASIA (22).
+     */
+    public function esLaptopIngles(LaptopSeguimiento $item): bool
+    {
+        if (optional(optional($item->producto)->DetalleProducto)->teclado_ingles) {
+            return true;
+        }
+        return $this->tieneProveedorSoloIngles($item->proveedores_data ?? []);
+    }
+
+    /**
      * Obtiene los registros filtrados y agrupados por Marca -> Plataforma CPU -> Gama,
      * además de las métricas globales del tablero.
      */
     public function obtenerTableroAgrupado(array $filtros = []): array
     {
-        $query = LaptopSeguimiento::with(['usuario', 'producto']);
+        $query = LaptopSeguimiento::with(['usuario', 'producto.DetalleProducto']);
 
         if (empty($filtros['mostrar_ocultos'])) {
             $query->where('oculto', false);
@@ -604,6 +628,15 @@ class LaptopSeguimientoService
 
         $items = $query->orderBy('orden')->orderBy('idLaptopSeguimiento')->get();
 
+        // Filtro por idioma de teclado: ALC (48) y ASIA (22) solo venden laptops en inglés
+        if (!empty($filtros['teclado'])) {
+            if ($filtros['teclado'] === 'ingles') {
+                $items = $items->filter(fn (LaptopSeguimiento $item) => $this->esLaptopIngles($item))->values();
+            } elseif ($filtros['teclado'] === 'espanol') {
+                $items = $items->filter(fn (LaptopSeguimiento $item) => !$this->esLaptopIngles($item))->values();
+            }
+        }
+
         // Filtros post-query para proveedor específico o cuenta ML
         if (!empty($filtros['idProveedor'])) {
             $idProv = (int) $filtros['idProveedor'];
@@ -631,9 +664,11 @@ class LaptopSeguimientoService
         }
 
         // Contadores globales (sobre todos los registros activos)
-        $todos = LaptopSeguimiento::where('oculto', false)->get([
-            'idLaptopSeguimiento', 'idProducto', 'estado_fila', 'fecha_revision', 'proveedores_data', 'responsable_texto'
-        ]);
+        $todos = LaptopSeguimiento::with('producto.DetalleProducto')
+            ->where('oculto', false)
+            ->get([
+                'idLaptopSeguimiento', 'idProducto', 'estado_fila', 'fecha_revision', 'proveedores_data', 'responsable_texto'
+            ]);
 
         $hoy = now()->startOfDay();
         $stats = [
@@ -645,6 +680,7 @@ class LaptopSeguimientoService
             'vencidos'      => $todos->filter(fn ($x) => $x->fecha_revision && $x->fecha_revision->lt($hoy))->count(),
             'vinculados'    => $todos->whereNotNull('idProducto')->count(),
             'sin_vincular'  => $todos->whereNull('idProducto')->count(),
+            'solo_ingles'   => $todos->filter(fn (LaptopSeguimiento $x) => $this->esLaptopIngles($x))->count(),
         ];
 
         $responsablesDisponibles = $todos->pluck('responsable_texto')

@@ -89,11 +89,28 @@ class ComprobanteService implements ComprobanteServiceInterface
             } else {
                 \Illuminate\Support\Facades\DB::beginTransaction();
                 try {
+                    $comprobanteActual = $this->comprobanteRepository->getOne('idComprobante', $id);
+                    $fechaIngresoDoc = null;
+                    if (!empty($inputs['fechaRegistro'])) {
+                        try {
+                            $fechaIngresoDoc = Carbon::parse($inputs['fechaRegistro'])->toDateString();
+                        } catch (\Throwable $e) {
+                            $fechaIngresoDoc = null;
+                        }
+                    }
+                    if (!$fechaIngresoDoc && $comprobanteActual && $comprobanteActual->fechaRegistro) {
+                        $fechaIngresoDoc = Carbon::parse($comprobanteActual->fechaRegistro)->toDateString();
+                    }
+                    if (!$fechaIngresoDoc) {
+                        $fechaIngresoDoc = now()->toDateString();
+                    }
+
                     // Actualiza el comprobante si hay detalles
                     $arrayComprobante = [
                         'moneda' => $inputs['moneda'],
                         'adquisicion' => $inputs['adquisicion'],
                         'totalCompra' => $inputs['total'],
+                        'fechaRegistro' => $fechaIngresoDoc,
                         'estado' => 'REGISTRADO',
                     ];
                     
@@ -121,7 +138,7 @@ class ComprobanteService implements ComprobanteServiceInterface
                         $almacen = $inputs['almacen'];
                         
                         Log::info("[ComprobanteService::updateComprobante] Procesando detalle #{$detailIdx}: idProducto={$detail['producto']}, almacen={$almacen}, series count=" . count($registros));
-                        $this->insertDetalleComprobante($arrayDetalle, $registros, $almacen);
+                        $this->insertDetalleComprobante($arrayDetalle, $registros, $almacen, $fechaIngresoDoc);
                     }
                     \Illuminate\Support\Facades\DB::commit();
                     Log::info("[ComprobanteService::updateComprobante] DB::commit exitoso para comprobante ID={$id}.");
@@ -322,7 +339,7 @@ class ComprobanteService implements ComprobanteServiceInterface
         return $this->comprobanteRepository->getEstadosByMonth($carbonMonth);
     }
 
-    private function insertDetalleComprobante(array $data, array $registros, $idAlmacen){
+    private function insertDetalleComprobante(array $data, array $registros, $idAlmacen, ?string $fechaIngresoDoc = null){
         if ($data) {
             $idProducto = $data['idProducto'];
             $producto = Producto::find($idProducto);
@@ -368,6 +385,9 @@ class ComprobanteService implements ComprobanteServiceInterface
                 $batchRegistros = [];
                 $batchIngresos = [];
                 $nowTimestamp = now();
+                $fechaIngresoFinal = $fechaIngresoDoc
+                    ? Carbon::parse($fechaIngresoDoc)->toDateString()
+                    : $nowTimestamp->toDateString();
 
                 foreach ($registros as $registro) {
                     $serial = $registro['serialnumber'] ?? null;
@@ -403,7 +423,7 @@ class ComprobanteService implements ComprobanteServiceInterface
                             'idIngreso' => $idIng,
                             'idRegistro' => $idReg,
                             'idUser' => $idUser,
-                            'fechaIngreso' => $nowTimestamp,
+                            'fechaIngreso' => $fechaIngresoFinal,
                         ];
 
                         $itemsAgregados++;

@@ -186,11 +186,12 @@
             padding: 2px 4px !important;
         }
 
-        /* Constrained text areas to prevent overflow */
+        /* Allow full component list (e.g. complete PC) without clipping */
         .recepcion-cell {
-            max-height: 28px;
-            overflow: hidden;
             padding: 4px !important;
+            white-space: pre-line;
+            word-break: break-word;
+            line-height: 1.25;
         }
 
         .falla-cell {

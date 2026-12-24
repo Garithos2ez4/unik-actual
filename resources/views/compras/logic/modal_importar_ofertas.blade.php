@@ -358,6 +358,10 @@
                         consola.innerHTML += `<div class="text-success">${tagModo} SKU: ${imp.sku} -> Código: ${imp.codigoProducto} (Foto: ${imp.foto1})</div>`;
                     });
 
+                    (data.data.omitidos || []).forEach(om => {
+                        consola.innerHTML += `<div class="text-warning">[OMITIDO] SKU: ${om.sku} - ${om.motivo}</div>`;
+                    });
+
                     (data.data.errores || []).forEach(err => {
                         consola.innerHTML += `<div class="text-danger">[ERROR] SKU: ${err.sku}: ${err.error}</div>`;
                     });

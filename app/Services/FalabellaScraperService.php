@@ -36,7 +36,7 @@ class FalabellaScraperService
 
         try {
             $terminoBusqueda = $marcaLocal !== '' ? $marcaLocal . ' ' . $modelo : $modelo;
-            $url = 'https://www.falabella.com.pe/falabella-pe/search?Ntt=' . urlencode($terminoBusqueda);
+            $url = 'https://www.falabella.com.pe/falabella-pe/search?Ntt=' . urlencode($terminoBusqueda) . '&sortBy=derived.price.search%2Casc';
 
             $ch = curl_init();
             curl_setopt($ch, CURLOPT_URL, $url);
@@ -160,7 +160,7 @@ class FalabellaScraperService
                             }
                         }
 
-                        // Filtro 2: Coincidencia flexible para variaciones de modelo
+                        // Filtro 2: Coincidencia flexible para variaciones de modelo (incluye sin prefijo, ej. TE-2417S -> 2417S)
                         $palabrasModelo = array_filter(explode(' ', strtoupper(trim($modelo))));
                         $palabrasValidasModelo = [];
 
@@ -168,7 +168,28 @@ class FalabellaScraperService
                         foreach ($palabrasModelo as $palabraMod) {
                             $pMod = preg_replace('/[^A-Z0-9]/', '', $palabraMod);
                             if (strlen($pMod) > 2) {
-                                $palabrasValidasModelo[] = $pMod;
+                                $sinPrefijo = [];
+
+                                // Caso A: prefijo con separador (-, /, _), ej. TE-2417S, EC-L3250, VG-249Q
+                                if (preg_match('/^[A-Z]{1,4}[-\/_]([A-Z0-9][A-Z0-9-\/_]*)$/', $palabraMod, $mPref)) {
+                                    $varianteA = preg_replace('/[^A-Z0-9]/', '', $mPref[1]);
+                                    if (strlen($varianteA) >= 4 && preg_match('/\d/', $varianteA)) {
+                                        $sinPrefijo[] = $varianteA;
+                                    }
+                                }
+
+                                // Caso B: prefijo alfabético pegado sin guion, ej. TE2417S
+                                if (preg_match('/^[A-Z]{1,3}(\d{3,}[A-Z0-9]*)$/', $pMod, $mPref2)) {
+                                    $varianteB = $mPref2[1];
+                                    if (strlen($varianteB) >= 4 && !in_array($varianteB, $sinPrefijo, true)) {
+                                        $sinPrefijo[] = $varianteB;
+                                    }
+                                }
+
+                                $palabrasValidasModelo[] = [
+                                    'full' => $pMod,
+                                    'sin_prefijo' => $sinPrefijo,
+                                ];
                             }
                         }
 
@@ -181,12 +202,24 @@ class FalabellaScraperService
                         $encontradas = 0;
 
                         // Contamos cuántas palabras de la búsqueda existen realmente en el producto
-                        foreach ($palabrasValidasModelo as $pMod) {
-                            if (
+                        foreach ($palabrasValidasModelo as $entryMod) {
+                            $pMod = $entryMod['full'];
+                            $coincide = (
                                 strpos($tituloLimpio, $pMod) !== false ||
                                 strpos($vendedorLimpio, $pMod) !== false ||
                                 strpos($marcaLimpia, $pMod) !== false
-                            ) {
+                            );
+
+                            if (!$coincide) {
+                                foreach ($entryMod['sin_prefijo'] as $variante) {
+                                    if (preg_match('/(?<![A-Z0-9])' . preg_quote($variante, '/') . '(?![A-Z0-9])/', $tituloUpper) === 1) {
+                                        $coincide = true;
+                                        break;
+                                    }
+                                }
+                            }
+
+                            if ($coincide) {
                                 $encontradas++;
                             }
                         }
@@ -208,18 +241,31 @@ class FalabellaScraperService
                             continue; // Ignorar porque el competidor vende un pack/combo y nosotros no
                         }
 
-                        $precioMinimo = null;
+                        $precioActivoMinimo = null;
+                        $precioFallbackMinimo = null;
 
                         if (is_array($pricesArray)) {
                             foreach ($pricesArray as $p) {
+                                // Ignorar precios exclusivos CMR
+                                $tipoPrecio = (string) ($p['type'] ?? '');
+                                $iconoPrecio = (string) ($p['icons'] ?? '');
+                                if (stripos($tipoPrecio, 'cmr') !== false || stripos($iconoPrecio, 'cmr') !== false) {
+                                    continue;
+                                }
+
                                 if (isset($p['price'][0])) {
                                     $precio = (float) str_replace(',', '', $p['price'][0]);
-                                    if ($precioMinimo === null || $precio < $precioMinimo) {
-                                        $precioMinimo = $precio;
+                                    if ($precioFallbackMinimo === null || $precio < $precioFallbackMinimo) {
+                                        $precioFallbackMinimo = $precio;
+                                    }
+                                    if (empty($p['crossed']) && ($precioActivoMinimo === null || $precio < $precioActivoMinimo)) {
+                                        $precioActivoMinimo = $precio;
                                     }
                                 }
                             }
                         }
+
+                        $precioMinimo = $precioActivoMinimo ?? $precioFallbackMinimo;
 
                         if ($precioMinimo !== null) {
                             $productos[] = [

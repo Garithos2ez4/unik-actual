@@ -64,7 +64,7 @@
         </div>
     </div>
 
-    <form method="POST" enctype="multipart/form-data" action="{{ secure_url('/ingreso/insertingreso/' . encrypt($documento->idComprobante)) }}" data-comprobante="{{$documento->idComprobante}}" id="form-create-doc">
+    <form method="POST" enctype="multipart/form-data" action="{{ url('/ingreso/insertingreso/' . encrypt($documento->idComprobante)) }}" data-comprobante="{{$documento->idComprobante}}" id="form-create-doc">
         @csrf
         
         @if ($validate)
@@ -97,6 +97,10 @@
                                 <option value="{{ $ubi->idAlmacen }}">{{ $ubi->descripcion }}</option>
                             @endforeach
                         </select>
+                    </div>
+                    <div class="col-6 col-md-4 col-lg-2">
+                        <label class="form-label fw-bold text-dark" for="input-fecha-registro">Fecha Emisión:</label>
+                        <input type="date" id="input-fecha-registro" name="comprobante[fechaRegistro]" class="form-control" value="{{ $documento->fechaRegistro ? $documento->fechaRegistro->format('Y-m-d') : now()->format('Y-m-d') }}" required>
                     </div>
                     <div class="col-6 col-md-4 col-lg-2 ms-auto">
                         <label class="form-label text-muted">Descuento Global:</label>

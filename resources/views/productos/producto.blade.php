@@ -274,6 +274,13 @@
                             <input type="text" name="plazo_entrega_online" id="plazo_entrega_online" maxlength="80" class="form-control input-edit" placeholder="Ej: 24 a 48 hrs hábiles" value="{{ optional($producto->DetalleProducto)->plazo_entrega_online ?? '' }}" disabled>
                             <small class="text-muted">Opcional (almacén externo / bajo pedido).</small>
                         </div>
+                        <div class="col-6 mt-2 d-flex align-items-center">
+                            <div class="form-check form-switch fs-5">
+                                <input type="hidden" name="teclado_ingles" value="0" class="input-edit" disabled>
+                                <input class="form-check-input input-edit" type="checkbox" name="teclado_ingles" id="teclado_ingles" value="1" {{ optional($producto->DetalleProducto)->teclado_ingles ? 'checked' : '' }} disabled>
+                                <label class="form-check-label fs-6 fw-bold" for="teclado_ingles">Teclado en Inglés</label>
+                            </div>
+                        </div>
                     </div>
                     <!--  FIN DETALLE PRODUCTO  -->
 

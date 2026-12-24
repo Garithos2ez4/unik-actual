@@ -396,6 +396,115 @@ class DeltronTextHelper
     }
 
     /**
+     * Genera iniciales cortas y sin ambigüedad para un color de variante (usado en partNumber).
+     * Ej: "Azul" -> "AZ", "Verde" -> "VD", "Rosa" -> "RS", "Azul Marino" -> "AM".
+     */
+    public static function obtenerInicialesColorVariante(?string $color): string
+    {
+        $color = trim((string) $color);
+        if ($color === '') {
+            return '';
+        }
+
+        $ascii = strtoupper(strtr($color, [
+            'Á' => 'A',
+            'É' => 'E',
+            'Í' => 'I',
+            'Ó' => 'O',
+            'Ú' => 'U',
+            'Ñ' => 'N',
+            'á' => 'A',
+            'é' => 'E',
+            'í' => 'I',
+            'ó' => 'O',
+            'ú' => 'U',
+            'ñ' => 'N',
+        ]));
+        $ascii = trim(preg_replace('/[^A-Z0-9\s]/', ' ', $ascii));
+        $ascii = preg_replace('/\s+/', ' ', $ascii);
+        if ($ascii === '') {
+            return '';
+        }
+
+        $palabras = explode(' ', $ascii);
+        if (count($palabras) >= 2) {
+            $iniciales = '';
+            foreach (array_slice($palabras, 0, 3) as $p) {
+                if ($p !== '') {
+                    $iniciales .= $p[0];
+                }
+            }
+            return $iniciales;
+        }
+
+        $mapa = [
+            'NEGRO'     => 'NG',
+            'BLANCO'    => 'BL',
+            'AZUL'      => 'AZ',
+            'ROJO'      => 'RJ',
+            'ROSA'      => 'RS',
+            'ROSADO'    => 'RS',
+            'VERDE'     => 'VD',
+            'GRIS'      => 'GR',
+            'AMARILLO'  => 'AM',
+            'NARANJA'   => 'NR',
+            'MORADO'    => 'MR',
+            'VIOLETA'   => 'VL',
+            'LILA'      => 'LL',
+            'CELESTE'   => 'CL',
+            'TURQUESA'  => 'TQ',
+            'DORADO'    => 'DR',
+            'PLATEADO'  => 'PL',
+            'PLATA'     => 'PL',
+            'MARRON'    => 'CF',
+            'CAFE'      => 'CF',
+            'BEIGE'     => 'BG',
+            'CIAN'      => 'CN',
+            'CYAN'      => 'CN',
+            'MAGENTA'   => 'MG',
+            'CORAL'     => 'CR',
+            'CREMA'     => 'CM',
+            'TITANIO'   => 'TT',
+            'BRONCE'    => 'BR',
+            'GRAFITO'   => 'GF',
+            'COBRE'     => 'CB',
+            'SALMON'    => 'SL',
+            'FUCSIA'    => 'FC',
+            'ESMERALDA' => 'ES',
+            'LAVANDA'   => 'LV',
+            'PURPURA'   => 'PR',
+        ];
+
+        $palabra = $palabras[0];
+        if (isset($mapa[$palabra])) {
+            return $mapa[$palabra];
+        }
+
+        return substr($palabra, 0, 2);
+    }
+
+    /**
+     * Añade de forma idempotente las iniciales del color al partNumber de una variante hija.
+     * Ej: ("TR6955", "Verde") -> "TR6955-VD" (respeta el límite de 50 caracteres).
+     */
+    public static function formatearPartNumberVarianteColor(string $pn, ?string $color): string
+    {
+        $pn = trim($pn);
+        $iniciales = self::obtenerInicialesColorVariante($color);
+        if ($pn === '' || $iniciales === '') {
+            return substr($pn, 0, 50);
+        }
+
+        $sufijo = '-' . $iniciales;
+        if (str_ends_with(strtoupper($pn), $sufijo)) {
+            return substr($pn, 0, 50);
+        }
+
+        $maxBase = max(10, 50 - strlen($sufijo));
+        return rtrim(substr($pn, 0, $maxBase), " -/") . $sufijo;
+    }
+
+    /**
      * Formatea de manera idempotente el campo `modelo` de una laptop añadiendo "- RAM/Almacenamiento"
      * respetando el límite de 70 caracteres sin truncar el sufijo.
      */
@@ -486,7 +595,9 @@ class DeltronTextHelper
             foreach ($rowMatches[1] as $row) {
                 if (preg_match('/<(?:td|th)[^>]*>\s*MODELO\s*:?\s*<\/(?:td|th)>/i', $row)) {
                     if (preg_match_all('/<(?:td|th)[^>]*>(.*?)<\/(?:td|th)>/is', $row, $cellMatches)) {
-                        $cells = array_map(function($c) { return trim(strip_tags($c)); }, $cellMatches[1]);
+                        $cells = array_map(function ($c) {
+                            return trim(strip_tags($c));
+                        }, $cellMatches[1]);
                         $lastValid = null;
                         foreach ($cells as $cell) {
                             $cUpper = strtoupper($cell);

@@ -46,7 +46,7 @@ return [
     | Mapea las siglas de la columna R del Excel con `CuentasPlataforma` y
     | con los seller_id oficiales de `MercadoLibreCredential`:
     | - UNIK   -> idCuentaPlataforma 3 (Unik Store - seller_id 1019333417)
-    | - GAMING -> idCuentaPlataforma 4 (Gaming Power / Liz - seller_id 311984758)
+    | - GAMING -> idCuentaPlataforma 4 (Gaming Power - seller_id 311984758)
     | - UP     -> idCuentaPlataforma 5 (Ultra Print - seller_id 1840857876)
     */
     'cuentas_ml' => [
@@ -64,7 +64,7 @@ return [
             'nombre'             => 'Gaming Power (ML)',
             'color'              => 'dark',
             'seller_id'          => '311984758',
-            'aliases'            => ['GAMING', 'WEB GAMING', 'LIZ', 'GAMINGPOWERPERU', 'GAMING POWERPERU', 'GAMING POWER'],
+            'aliases'            => ['GAMING', 'WEB GAMING', 'GAMINGPOWERPERU', 'GAMING POWERPERU', 'GAMING POWER'],
         ],
         5 => [
             'idCuentaPlataforma' => 5,

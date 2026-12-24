@@ -769,34 +769,25 @@ class ProductoService implements ProductoServiceInterface
             return false;
         }
 
-        // 1. Debe ser Laptop (Grupos 1: Gamer, 2: Empresarial, 3: Hogar o Categoría 1 excluyendo accesorios)
-        $idGrupo = (int) $prodModel->idGrupo;
-        $esLaptop = in_array($idGrupo, [1, 2, 3], true)
-            || (optional($prodModel->GrupoProducto)->idCategoria === 1 && !in_array($idGrupo, [4, 5, 69, 92, 101], true));
-
-        if (!$esLaptop) {
-            return false;
-        }
-
-        // 2. Debe tener stock físico en 0 en todos los almacenes
+        // 1. Debe tener stock físico en 0 en todos los almacenes
         $stockFisico = (int) \App\Models\Inventario\Inventario::where('idProducto', $prodModel->idProducto)->sum('stock');
         if ($stockFisico > 0) {
             return false;
         }
 
-        // 3. Candado de venta: Si tiene alguna venta cuya garantía sigue vigente, NO tiene garantía vencida
+        // 2. Candado de venta: Si tiene alguna venta cuya garantía sigue vigente, NO tiene garantía vencida
         $mesesGarantia = $this->obtenerMesesGarantiaProducto($prodModel, $meses);
         if ($this->productoRepository->tieneVentaConGarantiaVigente($prodModel->idProducto, $mesesGarantia)) {
             return false;
         }
 
-        // 4. Obtener fecha de último ingreso
+        // 3. Obtener fecha de último ingreso
         $ultimoIngreso = $this->productoRepository->getFechaUltimoIngreso($prodModel->idProducto);
         if (!$ultimoIngreso) {
             return true; // Sin ingresos previos ni ventas vigentes
         }
 
-        // 5. Último ingreso debe tener más de $mesesGarantia de antigüedad (ej. 12 meses)
+        // 4. Último ingreso debe tener más de $mesesGarantia de antigüedad (ej. 12 meses)
         return $ultimoIngreso->lt(now()->subMonths($mesesGarantia));
     }
 
@@ -868,9 +859,10 @@ class ProductoService implements ProductoServiceInterface
             $detalleVenta = $ultimaVenta ? " · Última venta: {$ultimaVenta->format('d/m/Y')}" : '';
             $detalleIngreso = $ultimoIngreso ? "Último ingreso: {$ultimoIngreso->format('d/m/Y')}" : 'Sin ingresos registrados';
 
+            $mesesGarantia = $this->obtenerMesesGarantiaProducto($prodModel, $mesesGarantiaLaptop);
             return [
                 'tipo' => 'laptop_garantia_vencida',
-                'titulo' => 'Garantía Vencida (+12 meses)',
+                'titulo' => "Garantía Vencida (+{$mesesGarantia} meses)",
                 'descripcion' => "{$detalleIngreso}{$detalleVenta} (hace {$mesesTranscurridos} meses) y stock actual en 0.",
                 'badge' => "Garantía vencida (+{$mesesTranscurridos}m)",
                 'color' => 'danger'

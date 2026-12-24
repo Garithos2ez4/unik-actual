@@ -49,10 +49,16 @@ class DeliveryFlexController extends Controller
             $distanciaKm = null;
             $costo = null;
             $destinoTxt = 'Sin dirección';
+            $lat = null;
+            $lon = null;
+            $pinCorregido = false;
 
             if ($receiverAddress && isset($receiverAddress['latitude']) && isset($receiverAddress['longitude'])) {
                 $lat = $receiverAddress['latitude'];
                 $lon = $receiverAddress['longitude'];
+
+                // Ubicación corregida manualmente (pin) tiene prioridad sobre la enviada por ML
+                [$lat, $lon, $pinCorregido] = $this->aplicarPinCorregido($savedRoutes[$order->ml_order_id] ?? null, $lat, $lon);
 
                 if ($lat != 0 && $lon != 0) {
                     if (isset($savedRoutes[$order->ml_order_id]) && $savedRoutes[$order->ml_order_id]->distancia_km !== null) {
@@ -126,7 +132,8 @@ class DeliveryFlexController extends Controller
                 'cuenta' => $order->credential->seller_nickname ?? 'N/A',
                 'balance_envio' => ($order->receiver_shipping_cost ?? 0) + ($order->promoted_shipping_amount ?? 0),
                 'nota' => isset($savedRoutes[$order->ml_order_id]) ? $savedRoutes[$order->ml_order_id]->note : null,
-                'delivery_note' => isset($savedRoutes[$order->ml_order_id]) ? $savedRoutes[$order->ml_order_id]->delivery_note : null
+                'delivery_note' => isset($savedRoutes[$order->ml_order_id]) ? $savedRoutes[$order->ml_order_id]->delivery_note : null,
+                'pin_corregido' => $pinCorregido
             ];
         }
 
@@ -206,8 +213,8 @@ class DeliveryFlexController extends Controller
                 'telefono' => $clienteTelefono,
                 'cuenta' => 'WhatsApp',
                 'balance_envio' => 0,
-                'nota' => isset($savedRoutes['WSP-' . $pedido->idPedidoWeb]) ? $savedRoutes['WSP-' . $pedido->idPedidoWeb]->note : null,
-                'delivery_note' => isset($savedRoutes['WSP-' . $pedido->idPedidoWeb]) ? $savedRoutes['WSP-' . $pedido->idPedidoWeb]->delivery_note : null
+                'nota' => null,
+                'delivery_note' => $pedido->nota_entrega
             ];
         }
 
@@ -317,6 +324,7 @@ class DeliveryFlexController extends Controller
             'idCliente' => 'required|integer',
             'tipo_entrega' => 'nullable|in:tienda,domicilio',
             'direccion' => $esTienda ? 'nullable|string|max:255' : 'required|string|max:255',
+            'delivery_note' => 'nullable|string|max:255',
             'latitud' => $esTienda ? 'nullable|numeric' : 'required|numeric',
             'longitud' => $esTienda ? 'nullable|numeric' : 'required|numeric',
             'costo_envio' => 'nullable|numeric|min:0',
@@ -352,6 +360,8 @@ class DeliveryFlexController extends Controller
         $pedido->estado = 'pendiente';
         $pedido->tipo_entrega = $esTienda ? 'tienda' : 'domicilio';
         $pedido->costo_envio = $costoEnvio;
+        $notaEntrega = trim((string) ($request->input('delivery_note') ?? ''));
+        $pedido->nota_entrega = $notaEntrega !== '' ? $notaEntrega : null;
         $pedido->save();
 
         // 4. Crear DireccionPedidoWeb (solo si es envío a domicilio)
@@ -406,6 +416,7 @@ class DeliveryFlexController extends Controller
                     'direccion' => optional($pedido->direccion)->direccion,
                     'latitud' => optional($pedido->direccion)->latitud,
                     'longitud' => optional($pedido->direccion)->longitud,
+                    'delivery_note' => $pedido->nota_entrega ?? '',
                     'productos' => $productos,
                 ]
             ]);
@@ -423,6 +434,7 @@ class DeliveryFlexController extends Controller
             'idCliente' => 'required|integer',
             'tipo_entrega' => 'nullable|in:tienda,domicilio',
             'direccion' => $esTienda ? 'nullable|string|max:255' : 'required|string|max:255',
+            'delivery_note' => 'nullable|string|max:255',
             'latitud' => $esTienda ? 'nullable|numeric' : 'required|numeric',
             'longitud' => $esTienda ? 'nullable|numeric' : 'required|numeric',
             'costo_envio' => 'nullable|numeric|min:0',
@@ -453,6 +465,10 @@ class DeliveryFlexController extends Controller
         $pedido->total = $montoTotal;
         $pedido->tipo_entrega = $esTienda ? 'tienda' : 'domicilio';
         $pedido->costo_envio = $costoEnvio;
+        if ($request->has('delivery_note')) {
+            $notaEntrega = trim((string) ($request->input('delivery_note') ?? ''));
+            $pedido->nota_entrega = $notaEntrega !== '' ? $notaEntrega : null;
+        }
         $pedido->save();
 
         // Actualizar dirección
@@ -712,10 +728,16 @@ class DeliveryFlexController extends Controller
             $distanciaKm = null;
             $costo = null;
             $destinoTxt = 'Sin dirección';
+            $lat = null;
+            $lon = null;
+            $pinCorregido = false;
 
             if ($receiverAddress && isset($receiverAddress['latitude']) && isset($receiverAddress['longitude'])) {
                 $lat = $receiverAddress['latitude'];
                 $lon = $receiverAddress['longitude'];
+
+                // Ubicación corregida manualmente (pin) tiene prioridad sobre la enviada por ML
+                [$lat, $lon, $pinCorregido] = $this->aplicarPinCorregido($savedRoutes[$order->ml_order_id] ?? null, $lat, $lon);
 
                 if ($lat != 0 && $lon != 0) {
                     $distanciaKm = $this->openRouteService->calcularDistancia($lat, $lon);
@@ -753,7 +775,8 @@ class DeliveryFlexController extends Controller
                 'pedido_web_id' => null,
                 'telefono' => isset($savedRoutes[$order->ml_order_id]) ? $savedRoutes[$order->ml_order_id]->buyer_phone : null,
                 'cuenta' => $order->credential->seller_nickname ?? 'N/A',
-                'balance_envio' => ($order->receiver_shipping_cost ?? 0) + ($order->promoted_shipping_amount ?? 0)
+                'balance_envio' => ($order->receiver_shipping_cost ?? 0) + ($order->promoted_shipping_amount ?? 0),
+                'pin_corregido' => $pinCorregido
             ];
         }
 
@@ -819,8 +842,8 @@ class DeliveryFlexController extends Controller
                 'telefono' => $clienteTelefono,
                 'cuenta' => 'WhatsApp',
                 'balance_envio' => 0,
-                'nota' => isset($savedRoutes[$orderIdWsp]) ? $savedRoutes[$orderIdWsp]->note : null,
-                'delivery_note' => isset($savedRoutes[$orderIdWsp]) ? $savedRoutes[$orderIdWsp]->delivery_note : null
+                'nota' => null,
+                'delivery_note' => $pedido->nota_entrega
             ];
         }
 
@@ -889,6 +912,71 @@ class DeliveryFlexController extends Controller
         return $pdf->stream('Hoja_Ruta_Zona_' . str_replace(' ', '_', $zonaBuscada) . '.pdf');
     }
 
+    /**
+     * Si la orden ML tiene un pin corregido manualmente, devuelve esas coordenadas.
+     *
+     * @return array [lat, lon, pinCorregido]
+     */
+    private function aplicarPinCorregido($flexRoute, $lat, $lon): array
+    {
+        if ($flexRoute && $flexRoute->lat_override !== null && $flexRoute->lng_override !== null) {
+            return [(float) $flexRoute->lat_override, (float) $flexRoute->lng_override, true];
+        }
+        return [$lat, $lon, false];
+    }
+
+    /**
+     * Corrige manualmente la ubicación (pin) de una orden Flex de Mercado Libre
+     * cuando las coordenadas enviadas por ML son incorrectas.
+     */
+    public function updatePin(Request $request, $orderId)
+    {
+        $request->validate([
+            'lat' => 'required|numeric|between:-90,90',
+            'lng' => 'required|numeric|between:-180,180',
+        ]);
+
+        if (str_starts_with((string) $orderId, 'WSP-')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Para pedidos WhatsApp corrige la ubicación desde el botón Editar de la entrega.'
+            ], 422);
+        }
+
+        $order = MercadoLibreOrder::where('ml_order_id', $orderId)->first();
+        if (!$order) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Orden de Mercado Libre no encontrada.'
+            ], 404);
+        }
+
+        $lat = (float) $request->lat;
+        $lng = (float) $request->lng;
+
+        $distanciaKm = $this->openRouteService->calcularDistancia($lat, $lng);
+        $zona = $this->determinarZona($lat, $lng);
+
+        $route = \App\Models\Ecommerce\MercadoLibreFlexRoute::firstOrNew(['ml_order_id' => $orderId]);
+        $cambioZona = !$route->exists || $route->zona !== $zona;
+
+        $route->lat_override = $lat;
+        $route->lng_override = $lng;
+        $route->distancia_km = $distanciaKm;
+        $route->zona = $zona;
+        if ($cambioZona) {
+            // Al cambiar de zona se reinicia su posición en la ruta
+            $route->route_order = 0;
+        }
+        $route->save();
+
+        return response()->json([
+            'success' => true,
+            'zona' => $zona,
+            'distancia_km' => $distanciaKm,
+        ]);
+    }
+
     public function updateDeliveryInfo(Request $request, $orderId)
     {
         $request->validate([
@@ -900,19 +988,30 @@ class DeliveryFlexController extends Controller
         if (str_starts_with((string) $orderId, 'WSP-')) {
             $idPedidoWeb = (int) substr((string) $orderId, 4);
             $pedido = PedidoWeb::with('cliente')->find($idPedidoWeb);
+            if (!$pedido) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Pedido WhatsApp no encontrado.'
+                ], 404);
+            }
+
             $telefonoActualizado = null;
-            if ($pedido && $pedido->cliente) {
+            if ($pedido->cliente) {
                 $pedido->cliente->update([
                     'telefono' => $request->buyer_phone ?? ''
                 ]);
                 $telefonoActualizado = $pedido->cliente->telefono;
             }
 
+            $notaEntrega = trim((string) ($request->delivery_note ?? ''));
+            $pedido->nota_entrega = $notaEntrega !== '' ? $notaEntrega : null;
+            $pedido->save();
+
             return response()->json([
                 'success' => true,
                 'buyer_phone' => $telefonoActualizado,
                 'note' => null,
-                'delivery_note' => null
+                'delivery_note' => $pedido->nota_entrega
             ]);
         }
 

@@ -130,6 +130,15 @@
                 </div>
                 @endif
 
+                @if(!empty($pedido->nota_entrega))
+                <div class="row mb-3 bg-warning-subtle border border-warning-subtle p-2 rounded">
+                    <div class="col-12">
+                        <p class="mb-1 text-muted"><i class="bi bi-clock-history text-danger"></i> Nota / Horario de Entrega:</p>
+                        <p class="fw-bold mb-0 text-dark">{{ $pedido->nota_entrega }}</p>
+                    </div>
+                </div>
+                @endif
+
                 <h6 class="fw-bold mt-4 mb-3 border-bottom pb-2">Productos</h6>
                 <div class="table-responsive">
                     <table class="table table-sm table-bordered">

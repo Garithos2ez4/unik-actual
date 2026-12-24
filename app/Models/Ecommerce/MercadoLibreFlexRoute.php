@@ -18,6 +18,8 @@ class MercadoLibreFlexRoute extends Model
         'distancia_km',
         'note',
         'buyer_phone',
-        'delivery_note'
+        'delivery_note',
+        'lat_override',
+        'lng_override'
     ];
 }

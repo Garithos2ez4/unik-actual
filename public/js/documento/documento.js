@@ -611,19 +611,27 @@ function sendFormInsertIngreso() {
         .then(response => {
             if (response.redirected) {
                 window.location.href = response.url;
-                return { success: true };
+                return null;
             }
-            return response.json().catch(() => ({ success: true }));
+            return response.json().then(data => ({ ok: response.ok, status: response.status, data })).catch(() => ({ ok: response.ok, status: response.status, data: {} }));
         })
-        .then(data => {
-            window.location.href = '{{ route("documentos", [now()->format("Y-m")]) }}';
+        .then(result => {
+            if (!result) return;
+            if (!result.ok || result.data?.status === 'error') {
+                throw new Error(result.data?.message || 'Error al registrar el comprobante.');
+            }
+            if (result.data?.redirect) {
+                window.location.href = result.data.redirect;
+            } else {
+                window.location.reload();
+            }
         })
         .catch(error => {
             console.error('[sendFormInsertIngreso] Error:', error);
             Swal.fire({
                 icon: 'error',
                 title: 'Error de servidor',
-                text: 'No se pudo completar el registro masivo.',
+                text: error?.message || 'No se pudo completar el registro masivo.',
                 confirmButtonText: 'Aceptar'
             });
             if (btnSubmit) {

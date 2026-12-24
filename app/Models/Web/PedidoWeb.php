@@ -17,7 +17,8 @@ class PedidoWeb extends Model
         'total',
         'estado',
         'tipo_entrega',
-        'costo_envio'
+        'costo_envio',
+        'nota_entrega'
     ];
 
     public function cliente()

@@ -264,6 +264,34 @@ class DeltronCandidateService
         if (isset($indices['skus'][$sku]) || isset($indices['modelos'][$sku])) {
             return true;
         }
+
+        $variante = DeltronClassifierService::detectarVarianteDeltron($item);
+        if ($variante !== null && !empty($variante['valor'])) {
+            $pnVar = strtoupper(DeltronTextHelper::formatearPartNumberVarianteColor($pn, $variante['valor']));
+            $pnVarClean = preg_replace('/[^A-Z0-9]/', '', $pnVar);
+            if (!empty($pnVarClean) && (isset($indices['partNumbers'][$pnVarClean]) || isset($indices['modelosLimpios'][$pnVarClean]))) {
+                return true;
+            }
+            if (!empty($modClean) && (isset($indices['modelosLimpios'][$modClean]) || isset($indices['modelos'][strtoupper(trim($modeloReal))]))) {
+                return true;
+            }
+            // Si el modelo base de Deltron (ej. TE-80712RS) ya es más específico que el PN base (TE80712)
+            // y ya existe registrado en Producto.modelo, evitar duplicarlo con otro nombre de color.
+            $modBaseClean = $modeloBase ? preg_replace('/[^A-Z0-9]/', '', strtoupper(trim($modeloBase))) : '';
+            if (!empty($modBaseClean) && $modBaseClean !== $pnBaseClean && isset($indices['modelosLimpios'][$modBaseClean])) {
+                return true;
+            }
+            // Si Deltron no envía `model` pero el SKU contiene el PN base + sufijo de color (ej. MMHWTE8038RS -> TE8038RS)
+            // y ese código exacto ya existe en Producto.modelo o Producto.partNumber, ya está registrado.
+            if (!empty($pnBaseClean) && preg_match('/' . preg_quote($pnBaseClean, '/') . '([A-Z]{1,3})$/', $sku, $mSku)) {
+                $skuConSufijo = $pnBaseClean . $mSku[1];
+                if (isset($indices['modelosLimpios'][$skuConSufijo]) || isset($indices['partNumbers'][$skuConSufijo])) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         if (!empty($pnClean) && (isset($indices['partNumbers'][$pnClean]) || isset($indices['modelosLimpios'][$pnClean]) || isset($indices['modelos'][$pn]))) {
             return true;
         }

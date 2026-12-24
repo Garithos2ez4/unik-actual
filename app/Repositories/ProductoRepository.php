@@ -513,23 +513,22 @@ class ProductoRepository implements ProductoRepositoryInterface
                         ->join('IngresoProducto as ip', 'ip.idRegistro', '=', 'rp.idRegistro')
                         ->whereColumn('dc.idProducto', 'Producto.idProducto');
                 })
-                // Caso 2: Laptops con garantía comercial vencida (> 12 meses de último ingreso y de última venta) y sin stock físico
-                ->orWhere(function ($qLaptop) use ($fechaLimite) {
-                    $qLaptop->whereIn('Producto.idGrupo', [1, 2, 3])
-                        ->whereNotExists(function ($qStock) {
-                            $qStock->select(DB::raw(1))
-                                ->from('Inventario as inv')
-                                ->whereColumn('inv.idProducto', 'Producto.idProducto')
-                                ->where('inv.stock', '>', 0);
-                        })
-                        ->whereNotExists(function ($qReciente) use ($fechaLimite) {
-                            $qReciente->select(DB::raw(1))
-                                ->from('DetalleComprobante as dc')
-                                ->join('RegistroProducto as rp', 'rp.idDetalleComprobante', '=', 'dc.idDetalleComprobante')
-                                ->join('IngresoProducto as ip', 'ip.idRegistro', '=', 'rp.idRegistro')
-                                ->whereColumn('dc.idProducto', 'Producto.idProducto')
-                                ->where('ip.fechaIngreso', '>=', $fechaLimite);
-                        });
+                // Caso 2: Cualquier producto con garantía comercial vencida (> meses de último ingreso y de última venta) y sin stock físico
+                ->orWhere(function ($qGarantiaVencida) use ($fechaLimite) {
+                    $qGarantiaVencida->whereNotExists(function ($qStock) {
+                        $qStock->select(DB::raw(1))
+                            ->from('Inventario as inv')
+                            ->whereColumn('inv.idProducto', 'Producto.idProducto')
+                            ->where('inv.stock', '>', 0);
+                    })
+                    ->whereNotExists(function ($qReciente) use ($fechaLimite) {
+                        $qReciente->select(DB::raw(1))
+                            ->from('DetalleComprobante as dc')
+                            ->join('RegistroProducto as rp', 'rp.idDetalleComprobante', '=', 'dc.idDetalleComprobante')
+                            ->join('IngresoProducto as ip', 'ip.idRegistro', '=', 'rp.idRegistro')
+                            ->whereColumn('dc.idProducto', 'Producto.idProducto')
+                            ->where('ip.fechaIngreso', '>=', $fechaLimite);
+                    });
                 });
             });
     }

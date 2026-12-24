@@ -17,11 +17,20 @@
                 </span>
             </h4>
             <small class="text-muted">
-                Disponibilidad por proveedor (<strong>CUAD · DM · ALC · ASIA</strong>), vinculación con <code>Producto</code> / <code>Inventario_Proveedor</code> y cuentas de Mercado Libre (<strong>UNIK · GAMING · UP · LIZ</strong>).
+                Disponibilidad por proveedor (<strong>CUAD · DM · ALC · ASIA</strong>), vinculación con <code>Producto</code> / <code>Inventario_Proveedor</code> y cuentas de Mercado Libre (<strong>UNIK · GAMING · UP</strong>).
             </small>
         </div>
 
         <div class="d-flex flex-wrap gap-2">
+            @php
+                $viendoSoloIngles = ($filtros['teclado'] ?? '') === 'ingles';
+            @endphp
+            <a href="{{ route('laptops.seguimiento.index', $viendoSoloIngles ? array_diff_key(request()->query(), ['teclado' => 1]) : array_merge(request()->query(), ['teclado' => 'ingles'])) }}"
+               class="btn btn-sm fw-semibold {{ $viendoSoloIngles ? 'btn-warning text-dark' : 'btn-outline-warning text-dark' }}"
+               title="Filtrar solo laptops con teclado en inglés">
+                <i class="bi bi-keyboard me-1"></i> Solo Inglés ({{ $stats['solo_ingles'] ?? 0 }})
+            </a>
+
             <button type="button" class="btn btn-sm btn-primary fw-semibold" data-bs-toggle="modal" data-bs-target="#modalNuevaLaptop">
                 <i class="bi bi-plus-lg me-1"></i> Agregar Modelo
             </button>
@@ -156,6 +165,15 @@
                 </div>
 
                 <div class="col-6 col-md-1">
+                    <label class="form-label small fw-bold mb-1">Teclado</label>
+                    <select name="teclado" class="form-select form-select-sm">
+                        <option value="">Todos</option>
+                        <option value="ingles" @selected(($filtros['teclado'] ?? '')==='ingles')>Inglés</option>
+                        <option value="espanol" @selected(($filtros['teclado'] ?? '')==='espanol')>Español</option>
+                    </select>
+                </div>
+
+                <div class="col-6 col-md-1">
                     <label class="form-label small fw-bold mb-1">Responsable</label>
                     <select name="responsable" class="form-select form-select-sm">
                         <option value="">Todos</option>
@@ -266,6 +284,26 @@
                             <span class="badge bg-primary" title="Vinculado a Producto #{{ $item->idProducto }} ({{ $item->producto->codigoProducto ?? '' }})">
                                 <i class="bi bi-link-45deg"></i>
                             </span>
+                            @php
+                                $provsRow = $item->proveedores_data ?? [];
+                                $esProvInglesRow = !empty($provsRow[48]['valor']) || !empty($provsRow['48']['valor']) || !empty($provsRow[22]['valor']) || !empty($provsRow['22']['valor']);
+                                $esTecladoIngles = (bool) (optional(optional($item->producto)->DetalleProducto)->teclado_ingles ?? false) || $esProvInglesRow;
+                            @endphp
+                            <span class="badge {{ $esTecladoIngles ? 'bg-warning text-dark' : 'bg-success' }}"
+                                style="cursor: pointer;"
+                                data-ingles="{{ $esTecladoIngles ? '1' : '0' }}"
+                                title="Teclado {{ $esTecladoIngles ? 'Inglés' : 'Español' }} (Clic para cambiar)"
+                                onclick="toggleTecladoIngles({{ $item->idLaptopSeguimiento }}, this)">
+                                {{ $esTecladoIngles ? 'EN' : 'ES' }}
+                            </span>
+                            @else
+                            @php
+                                $provsRow = $item->proveedores_data ?? [];
+                                $esProvInglesRow = !empty($provsRow[48]['valor']) || !empty($provsRow['48']['valor']) || !empty($provsRow[22]['valor']) || !empty($provsRow['22']['valor']);
+                            @endphp
+                            @if($esProvInglesRow)
+                            <span class="badge bg-warning text-dark" title="Teclado Inglés (Proveedor ALC / ASIA)">EN</span>
+                            @endif
                             @endif
                         </div>
                     </td>
@@ -391,7 +429,7 @@
                             onchange="guardarCeldaInline({{ $item->idLaptopSeguimiento }}, 'stock_unik', this.value, this)">
                     </td>
 
-                    <!-- R: Cuentas ML (UNIK=3, GAMING=4, UP=5, LIZ=6) -->
+                    <!-- R: Cuentas ML (UNIK=3, GAMING=4, UP=5) -->
                     <td class="text-center">
                         <div class="d-flex flex-wrap justify-content-center gap-1">
                             @foreach($cuentasMlCfg as $idCta => $cCfg)

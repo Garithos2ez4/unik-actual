@@ -35,10 +35,15 @@
                                 @endforeach
                             </select>
                         </div>
-                        <div class="col-12">
+                        <div class="col-6 col-md-6 mt-2">
                             <label>Nro Documento</label>
                             <input type="text" class="form-control" id="documento-number" name="numerocomprobante"
                                 value="{{old('numerocomprobante')}}">
+                        </div>
+                        <div class="col-6 col-md-6 mt-2">
+                            <label>Fecha de Emisión / Ingreso</label>
+                            <input type="date" class="form-control" id="documento-fecha" name="fecha_registro"
+                                value="{{ old('fecha_registro', now()->format('Y-m-d')) }}" required>
                         </div>
                     </div>
                 </div>

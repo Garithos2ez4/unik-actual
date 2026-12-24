@@ -261,6 +261,16 @@ class IngresoController extends Controller
         foreach ($userModel->Accesos as $acceso) {
             if ($acceso->idVista == 8) {
                 if ($proveedor && $tipoComprobante && $numeroComprobante) {
+                    $fechaRegistroInput = $request->input('fecha_registro');
+                    $fechaRegistro = now()->toDateString();
+                    if (!empty($fechaRegistroInput)) {
+                        try {
+                            $fechaRegistro = \Carbon\Carbon::parse($fechaRegistroInput)->toDateString();
+                        } catch (\Throwable $e) {
+                            $fechaRegistro = now()->toDateString();
+                        }
+                    }
+
                     $array = array();
                     $array['idProveedor'] = $proveedor;
                     $array['idTipoComprobante'] = $tipoComprobante;
@@ -268,7 +278,7 @@ class IngresoController extends Controller
                     $array['numeroComprobante'] = $numeroComprobante;
                     $array['moneda'] = 'SOL';
                     $array['totalCompra'] = 0;
-                    $array['fechaRegistro'] = now();
+                    $array['fechaRegistro'] = $fechaRegistro;
                     $array['estado'] = 'PENDIENTE';
 
                     $operation = $this->comprobanteService->insertComprobante($array);

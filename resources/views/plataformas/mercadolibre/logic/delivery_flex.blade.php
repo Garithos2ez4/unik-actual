@@ -208,6 +208,7 @@
         document.getElementById('manualIdCliente').value = '';
         document.getElementById('manualNombreCliente').value = '';
         document.getElementById('manualDireccion').value = '';
+        document.getElementById('manualDeliveryNote').value = '';
         document.getElementById('manualTotalProductos').value = '0.00';
         document.getElementById('manualCostoEnvio').value = '10.00';
         document.getElementById('manualMontoTotal').value = '10.00';
@@ -223,6 +224,7 @@
             document.getElementById('manualIdCliente').value = editData.idCliente || '';
             document.getElementById('manualNombreCliente').value = editData.nombre || '';
             document.getElementById('manualDireccion').value = (editData.direccion && editData.direccion !== 'No especificada') ? editData.direccion : '';
+            document.getElementById('manualDeliveryNote').value = editData.delivery_note || '';
             document.getElementById('manualCostoEnvio').value = parseFloat(editData.costo_envio || 0).toFixed(2);
             document.getElementById('manualLat').value = editData.latitud || editData.lat || '-12.055775';
             document.getElementById('manualLng').value = editData.longitud || editData.lng || '-77.037733';
@@ -577,6 +579,7 @@
             idCliente: document.getElementById('manualIdCliente').value,
             tipo_entrega: tipoEntrega,
             direccion: document.getElementById('manualDireccion').value.trim(),
+            delivery_note: (document.getElementById('manualDeliveryNote')?.value || '').trim(),
             latitud: document.getElementById('manualLat').value,
             longitud: document.getElementById('manualLng').value,
             costo_envio: tipoEntrega === 'tienda' ? 0 : document.getElementById('manualCostoEnvio').value,
@@ -716,14 +719,14 @@
         document.getElementById('editDeliveryOrderId').value = orderId;
         document.getElementById('editDeliveryPhone').value = currentPhone || '';
         document.getElementById('editDeliveryNote').value = esWsp ? '' : (currentNote || '');
-        document.getElementById('editDeliveryDeliveryNote').value = esWsp ? '' : (currentDeliveryNote || '');
+        document.getElementById('editDeliveryDeliveryNote').value = currentDeliveryNote || '';
         const noteGroup = document.getElementById('groupEditDeliveryNote');
         const deliveryNoteGroup = document.getElementById('groupEditDeliveryDeliveryNote');
         if (noteGroup) {
             noteGroup.classList.toggle('d-none', esWsp);
         }
         if (deliveryNoteGroup) {
-            deliveryNoteGroup.classList.toggle('d-none', esWsp);
+            deliveryNoteGroup.classList.remove('d-none');
         }
         const modal = new bootstrap.Modal(document.getElementById('modalEditDeliveryInfo'));
         modal.show();
@@ -785,6 +788,143 @@
         .catch(err => {
             console.error(err);
             alert('Ocurrió un error al intentar guardar la información.');
+        });
+    }
+
+    // ========================
+    // Corregir Ubicación (Pin) Orden ML
+    // ========================
+    let pinMap, pinMarker, pinAutocomplete, pinModalInstance = null;
+
+    function openPinModal(btn) {
+        const lat = parseFloat(btn.dataset.lat);
+        const lng = parseFloat(btn.dataset.lng);
+        const tieneCoords = !isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0;
+
+        document.getElementById('pinOrderId').value = btn.dataset.orderId;
+        document.getElementById('pinLat').value = tieneCoords ? lat : storeLocation.lat;
+        document.getElementById('pinLng').value = tieneCoords ? lng : storeLocation.lng;
+        document.getElementById('pinDestinoTexto').textContent = btn.dataset.destino || '';
+        document.getElementById('pinBuscarDireccion').value = btn.dataset.destino || '';
+        actualizarTextoCoordsPin();
+
+        if (!pinModalInstance) {
+            pinModalInstance = new bootstrap.Modal(document.getElementById('modalCorregirPin'));
+        }
+        pinModalInstance.show();
+    }
+
+    const pinModalEl = document.getElementById('modalCorregirPin');
+    if (pinModalEl) {
+        pinModalEl.addEventListener('shown.bs.modal', initPinMap);
+    }
+
+    function actualizarTextoCoordsPin() {
+        const lat = parseFloat(document.getElementById('pinLat').value);
+        const lng = parseFloat(document.getElementById('pinLng').value);
+        document.getElementById('pinCoordsTexto').textContent = (!isNaN(lat) && !isNaN(lng))
+            ? `Lat: ${lat.toFixed(6)}, Lng: ${lng.toFixed(6)}`
+            : '';
+    }
+
+    function setPinPosition(latLng) {
+        document.getElementById('pinLat').value = latLng.lat();
+        document.getElementById('pinLng').value = latLng.lng();
+        actualizarTextoCoordsPin();
+    }
+
+    function initPinMap() {
+        if (typeof google === 'undefined' || !google.maps) {
+            alert('Google Maps aún no termina de cargar. Intenta nuevamente en unos segundos.');
+            return;
+        }
+
+        const pos = {
+            lat: parseFloat(document.getElementById('pinLat').value),
+            lng: parseFloat(document.getElementById('pinLng').value)
+        };
+
+        if (pinMap) {
+            google.maps.event.trigger(pinMap, 'resize');
+            pinMap.setCenter(pos);
+            pinMap.setZoom(16);
+            pinMarker.setPosition(pos);
+            return;
+        }
+
+        pinMap = new google.maps.Map(document.getElementById('pinModalMap'), {
+            zoom: 16,
+            center: pos,
+            mapTypeControl: false,
+            streetViewControl: false,
+        });
+        pinMarker = new google.maps.Marker({
+            position: pos,
+            map: pinMap,
+            draggable: true
+        });
+
+        pinMarker.addListener('dragend', function() {
+            setPinPosition(pinMarker.getPosition());
+        });
+        pinMap.addListener('click', function(e) {
+            pinMarker.setPosition(e.latLng);
+            setPinPosition(e.latLng);
+        });
+
+        if (google.maps.places) {
+            pinAutocomplete = new google.maps.places.Autocomplete(
+                document.getElementById('pinBuscarDireccion'), {
+                    componentRestrictions: { country: 'pe' },
+                    fields: ['geometry', 'formatted_address']
+                }
+            );
+            pinAutocomplete.addListener('place_changed', function() {
+                const place = pinAutocomplete.getPlace();
+                if (!place.geometry) return;
+                const loc = place.geometry.location;
+                pinMap.setCenter(loc);
+                pinMap.setZoom(17);
+                pinMarker.setPosition(loc);
+                setPinPosition(loc);
+            });
+        }
+    }
+
+    function savePin() {
+        const orderId = document.getElementById('pinOrderId').value;
+        const lat = parseFloat(document.getElementById('pinLat').value);
+        const lng = parseFloat(document.getElementById('pinLng').value);
+        if (!orderId || isNaN(lat) || isNaN(lng)) {
+            alert('Selecciona una ubicación válida en el mapa.');
+            return;
+        }
+
+        const btn = document.getElementById('btnGuardarPin');
+        btn.disabled = true;
+
+        fetch('{{ route("delivery.flex.updatePin", ":id") }}'.replace(':id', encodeURIComponent(orderId)), {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}'
+            },
+            body: JSON.stringify({ lat: lat, lng: lng })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                window.location.reload();
+            } else {
+                btn.disabled = false;
+                alert(data.message || 'No se pudo guardar la ubicación.');
+            }
+        })
+        .catch(err => {
+            console.error(err);
+            btn.disabled = false;
+            alert('Ocurrió un error al guardar la ubicación.');
         });
     }
 

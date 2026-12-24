@@ -651,12 +651,13 @@ class ProductoController extends Controller
                                 }
                                 $idProducto = $success;
 
-                                if ($request->has('mostrarPrecioWeb') || $request->has('precio_pase') || $request->has('solo_venta_online') || $request->has('plazo_entrega_online')) {
+                                if ($request->has('mostrarPrecioWeb') || $request->has('precio_pase') || $request->has('solo_venta_online') || $request->has('plazo_entrega_online') || $request->has('teclado_ingles')) {
                                     $mostrarWeb = $request->input('mostrarPrecioWeb') == '1' ? true : false;
                                     $precioPase = $request->input('precio_pase') ? floatval($request->input('precio_pase')) : null;
                                     $soloVentaOnline = $request->input('solo_venta_online') == '1' ? true : false;
                                     $plazoEntregaOnline = trim((string) $request->input('plazo_entrega_online', ''));
                                     $plazoEntregaOnline = $plazoEntregaOnline !== '' ? mb_substr($plazoEntregaOnline, 0, 80) : null;
+                                    $tecladoIngles = $request->input('teclado_ingles') == '1' ? true : false;
 
                                     \App\Models\Catalogo\DetalleProducto::updateOrCreate(
                                         ['idProducto' => $idProducto],
@@ -665,6 +666,7 @@ class ProductoController extends Controller
                                             'precio_pase' => $precioPase,
                                             'solo_venta_online' => $soloVentaOnline,
                                             'plazo_entrega_online' => $soloVentaOnline ? $plazoEntregaOnline : null,
+                                            'teclado_ingles' => $tecladoIngles,
                                         ]
                                     );
                                 }
@@ -966,22 +968,28 @@ class ProductoController extends Controller
                         }
                     }
 
-                    if ($request->has('mostrarPrecioWeb') || $request->has('precio_pase') || $request->has('solo_venta_online') || $request->has('plazo_entrega_online')) {
+                    if ($request->has('mostrarPrecioWeb') || $request->has('precio_pase') || $request->has('solo_venta_online') || $request->has('plazo_entrega_online') || $request->has('teclado_ingles')) {
                         $realId = decrypt($idProducto);
                         $mostrarWeb = $request->input('mostrarPrecioWeb') == '1' ? true : false;
                         $precioPase = $request->input('precio_pase') ? floatval($request->input('precio_pase')) : null;
                         $soloVentaOnline = $request->input('solo_venta_online') == '1' ? true : false;
                         $plazoEntregaOnline = trim((string) $request->input('plazo_entrega_online', ''));
                         $plazoEntregaOnline = $plazoEntregaOnline !== '' ? mb_substr($plazoEntregaOnline, 0, 80) : null;
+                        $tecladoIngles = $request->input('teclado_ingles') == '1' ? true : false;
+
+                        $datosDetalle = [
+                            'mostrarPrecioWeb' => $mostrarWeb,
+                            'precio_pase' => $precioPase,
+                            'solo_venta_online' => $soloVentaOnline,
+                            'plazo_entrega_online' => $soloVentaOnline ? $plazoEntregaOnline : null,
+                        ];
+                        if ($request->has('teclado_ingles')) {
+                            $datosDetalle['teclado_ingles'] = $tecladoIngles;
+                        }
 
                         \App\Models\Catalogo\DetalleProducto::updateOrCreate(
                             ['idProducto' => $realId],
-                            [
-                                'mostrarPrecioWeb' => $mostrarWeb,
-                                'precio_pase' => $precioPase,
-                                'solo_venta_online' => $soloVentaOnline,
-                                'plazo_entrega_online' => $soloVentaOnline ? $plazoEntregaOnline : null,
-                            ]
+                            $datosDetalle
                         );
                     }
 
@@ -1626,6 +1634,7 @@ class ProductoController extends Controller
                     'mostrarPrecioWeb' => true,
                     'solo_venta_online' => false,
                     'plazo_entrega_online' => null,
+                    'teclado_ingles' => (bool) (optional($base->DetalleProducto)->teclado_ingles ?? false),
                     'tipo_variante' => 'CONFIGURACION',
                     'valor_variante' => $this->formatearValorConfiguracion($ram, $alm),
                     'codigo_color_hex' => null,
