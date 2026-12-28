@@ -865,11 +865,14 @@
         });
 
         pinMarker.addListener('dragend', function() {
-            setPinPosition(pinMarker.getPosition());
+            const pos = pinMarker.getPosition();
+            setPinPosition(pos);
+            obtenerDireccionPinDesdeMapa(pos);
         });
         pinMap.addListener('click', function(e) {
             pinMarker.setPosition(e.latLng);
             setPinPosition(e.latLng);
+            obtenerDireccionPinDesdeMapa(e.latLng);
         });
 
         if (google.maps.places) {
@@ -891,10 +894,22 @@
         }
     }
 
+    function obtenerDireccionPinDesdeMapa(latLng) {
+        if (typeof google === 'undefined' || !google.maps) return;
+        const geocoder = new google.maps.Geocoder();
+        geocoder.geocode({ location: latLng }, function(results, status) {
+            if (status === 'OK' && results && results[0]) {
+                const input = document.getElementById('pinBuscarDireccion');
+                if (input) input.value = results[0].formatted_address;
+            }
+        });
+    }
+
     function savePin() {
         const orderId = document.getElementById('pinOrderId').value;
         const lat = parseFloat(document.getElementById('pinLat').value);
         const lng = parseFloat(document.getElementById('pinLng').value);
+        const address = (document.getElementById('pinBuscarDireccion')?.value || '').trim();
         if (!orderId || isNaN(lat) || isNaN(lng)) {
             alert('Selecciona una ubicación válida en el mapa.');
             return;
@@ -910,7 +925,7 @@
                 'Accept': 'application/json',
                 'X-CSRF-TOKEN': '{{ csrf_token() }}'
             },
-            body: JSON.stringify({ lat: lat, lng: lng })
+            body: JSON.stringify({ lat: lat, lng: lng, address: address })
         })
         .then(res => res.json())
         .then(data => {

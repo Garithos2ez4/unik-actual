@@ -25,12 +25,22 @@
                         td.className = `text-center celda-prov-${tipo}`;
                     }
                 }
-                if (campo === 'idProducto' && data.frecuencia) {
+                if (campo === 'idProducto' && (data.frecuencia || data.tamano || data.ram || data.disco || data.video)) {
                     const fila = document.getElementById(`fila-seg-${id}`);
-                    const freqInput = fila?.querySelector('select.sel-frecuencia');
-                    if (freqInput && (!freqInput.value || freqInput.value === '-')) {
-                        freqInput.value = data.frecuencia;
-                    }
+                    [
+                        ['frecuencia', 'select.sel-frecuencia'],
+                        ['tamano', 'select.sel-tamano'],
+                        ['ram', 'select.sel-ram'],
+                        ['disco', 'select.sel-disco'],
+                        ['video', 'select.sel-video'],
+                    ].forEach(([key, selector]) => {
+                        if (data[key]) {
+                            const sel = fila?.querySelector(selector);
+                            if (sel && (!sel.value || sel.value === '-')) {
+                                sel.value = data[key];
+                            }
+                        }
+                    });
                 }
                 const tdFecha = document.getElementById(`celda-fecha-${id}`);
                 if (tdFecha) {

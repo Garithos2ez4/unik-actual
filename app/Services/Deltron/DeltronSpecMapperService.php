@@ -484,6 +484,37 @@ class DeltronSpecMapperService
                 }
                 break;
 
+            case 4: // Procesador
+                $vClean = trim(preg_replace('/\x{00A0}+/u', ' ', $v) ?? $v);
+                $matchSug = static function (string $canonico) use ($sugerencias): string {
+                    foreach ($sugerencias as $sug) {
+                        if (strcasecmp(trim((string) $sug), $canonico) === 0) {
+                            return trim((string) $sug);
+                        }
+                    }
+                    return $canonico;
+                };
+                if (preg_match('/\bCORE\s+ULTRA\s+([579])\b/i', $vClean, $m) || preg_match('/\bULTRA\s+([579])\s+\d{3}[A-Z]*\b/i', $vClean, $m)) {
+                    return $matchSug('CORE ULTRA ' . $m[1]);
+                }
+                if (preg_match('/\b(?:INTEL\s+)?CORE\s+I([3579])\b/i', $vClean, $m) || preg_match('/\bI([3579])[\s-]\d{4,5}[A-Z]*\b/i', $vClean, $m)) {
+                    return $matchSug('Core i' . $m[1]);
+                }
+                if (preg_match('/\b(?:INTEL\s+)?CORE\s+([3579])\b/i', $vClean, $m)) {
+                    return $matchSug('Core i' . $m[1]);
+                }
+                if (preg_match('/\bRYZEN(?:\s+AI)?\s+([3579])\b/i', $vClean, $m)) {
+                    return $matchSug('Ryzen ' . $m[1]);
+                }
+                if (preg_match('/\bRYZEN\s+AI\s+MAX\+?\b/i', $vClean)) {
+                    return $matchSug('Ryzen 9');
+                }
+                if (preg_match('/\bATHLON\b/i', $vClean)) return $matchSug('AMD Athlon');
+                if (preg_match('/\bCELERON\b/i', $vClean)) return $matchSug('Intel Celeron');
+                if (preg_match('/\bPENTIUM\b/i', $vClean)) return $matchSug('Intel Pentium');
+                if (preg_match('/\bATOM\b/i', $vClean)) return $matchSug('Intel ATOM');
+                break;
+
             case 10: // Peso
                 if (preg_match('/([\d\.]+)\s*(KG|G|GR|GRAMOS)?/i', $v, $m)) {
                     $cant = (float) $m[1];
@@ -515,8 +546,8 @@ class DeltronSpecMapperService
                 break;
 
             case 69: // Led
-                if (stripos($v, 'SIN RETRO') !== false || stripos($v, 'NO') !== false) return 'Sin RGB';
-                if (stripos($v, 'RGB') !== false || stripos($v, 'SI') !== false || stripos($v, 'ARGB') !== false) return 'RGB';
+                if (stripos($v, 'SIN RETRO') !== false || preg_match('/\b(NO|NONE|SIN\s*RGB)\b/i', $v)) return 'Sin RGB';
+                if (stripos($v, 'RGB') !== false || stripos($v, 'ARGB') !== false || preg_match('/\b(SI|S[IÍ]|YES)\b/i', $v)) return 'RGB';
                 break;
 
             case 72: // Conexión

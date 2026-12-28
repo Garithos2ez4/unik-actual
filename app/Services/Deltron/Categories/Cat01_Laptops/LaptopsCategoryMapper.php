@@ -348,7 +348,6 @@ class LaptopsCategoryMapper extends AbstractCategorySpecMapper
                 52,
                 63,
                 67,
-                69,
                 90,
                 91,
             ];
@@ -374,11 +373,21 @@ class LaptopsCategoryMapper extends AbstractCategorySpecMapper
             array_values($rawSpecs)
         ));
 
-        // 1. Procesador (4)
-        $specsMapeadas[4] = $this->resolveProcesador($specsMapeadas[4] ?? ($rawSpecs['PROCESADOR'] ?? ''), $textoAnalisis);
+        // 1. Procesador (4) - Normalizar a las sugerencias oficiales del catálogo (Core i5, CORE ULTRA 7, Ryzen 7, etc.)
+        $procRaw = (string) ($specsMapeadas[4] ?? ($rawSpecs['PROCESADOR'] ?? ''));
+        $procResuelto = $this->resolveProcesador($procRaw, $textoAnalisis, $sugerenciasPorChar[4] ?? []);
+        if ($procResuelto !== '') {
+            $specsMapeadas[4] = $procResuelto;
+        } else {
+            unset($specsMapeadas[4]);
+        }
 
         // 2. Núcleos (90)
-        $specsMapeadas[90] = $this->resolveNucleos($specsMapeadas[90] ?? ($rawSpecs['NÚCLEOS'] ?? ($rawSpecs['NUMERO DE NUCLEOS'] ?? '')), $specsMapeadas[4], $textoAnalisis);
+        $specsMapeadas[90] = $this->resolveNucleos(
+            $specsMapeadas[90] ?? ($rawSpecs['NÚCLEOS'] ?? ($rawSpecs['NUMERO DE NUCLEOS'] ?? '')),
+            trim($procRaw . ' ' . ($specsMapeadas[4] ?? '')),
+            $textoAnalisis
+        );
 
         // 3. Pulgadas (2)
         $specsMapeadas[2] = $this->resolvePulgadas($specsMapeadas[2] ?? ($rawSpecs['PULGADAS'] ?? ($rawSpecs['TAMAÑO DE PANTALLA'] ?? '')), $textoAnalisis);
@@ -455,45 +464,91 @@ class LaptopsCategoryMapper extends AbstractCategorySpecMapper
             $specsMapeadas[67] = 'Integrado con cámara web';
         }
 
-        // 16. Led (69)
-        if (empty($specsMapeadas[69])) {
-            if ($idGrupo === self::GRUPO_LAPTOP_GAMER || preg_match('/\bRGB\b/i', $textoAnalisis)) {
-                $specsMapeadas[69] = 'RGB';
-            } elseif (preg_match('/\b(RETROILUMINAD|BACKLIT)\b/i', $textoAnalisis)) {
-                $specsMapeadas[69] = 'Blanco';
-            } else {
-                $specsMapeadas[69] = 'Sin RGB';
-            }
-        }
+        // 16. Led (69) - No aplica a laptops (la retroiluminación se gestiona en Teclado id=8)
+        unset($specsMapeadas[69]);
 
         // 17. Dimensiones y peso
         return $this->ensureDimensionesYPesoLaptop($idGrupo, $specsMapeadas, $rawSpecs, $textoAnalisis);
     }
 
-    protected function resolveProcesador(string $procActual, string $textoAnalisis): string
+    protected function resolveProcesador(string $procActual, string $textoAnalisis, array $sugerencias = []): string
     {
-        $proc = trim($procActual);
-        if ($proc !== '' && !preg_match('/^(N\/A|VARIOS|NO)$/i', $proc)) {
-            $proc = preg_replace('/(\d+(?:\.\d+)?\s*GHZ.*)$/i', '', $proc);
-            $proc = preg_replace('/\s+HASTA.*$/i', '', $proc);
-            $proc = preg_replace('/\s+CON TURBO.*$/i', '', $proc);
-            $proc = trim($proc, " ,-");
-            if (strlen($proc) >= 6) {
-                return $proc;
+        $fuentes = [
+            trim(preg_replace('/\x{00A0}+/u', ' ', $procActual) ?? $procActual),
+            trim(preg_replace('/\x{00A0}+/u', ' ', $textoAnalisis) ?? $textoAnalisis),
+        ];
+
+        $matchSugerencia = static function (string $canonico) use ($sugerencias): string {
+            foreach ($sugerencias as $sug) {
+                if (strcasecmp(trim((string) $sug), $canonico) === 0) {
+                    return trim((string) $sug);
+                }
+            }
+            return $canonico;
+        };
+
+        foreach ($fuentes as $fuente) {
+            if ($fuente === '' || preg_match('/^(N\/A|VARIOS|NO)$/i', $fuente)) {
+                continue;
+            }
+
+            // 1. Coincidencia exacta directa con sugerencia oficial
+            foreach ($sugerencias as $sug) {
+                if (strcasecmp(trim((string) $sug), $fuente) === 0) {
+                    return trim((string) $sug);
+                }
+            }
+
+            // 2. Intel Core Ultra 5 / 7 / 9
+            if (preg_match('/\bCORE\s+ULTRA\s+([579])\b/i', $fuente, $m)) {
+                return $matchSugerencia('CORE ULTRA ' . $m[1]);
+            }
+            if (preg_match('/\bULTRA\s+([579])\s+\d{3}[A-Z]*\b/i', $fuente, $m)) {
+                return $matchSugerencia('CORE ULTRA ' . $m[1]);
+            }
+
+            // 3. Intel Core i3 / i5 / i7 / i9
+            if (preg_match('/\b(?:INTEL\s+)?CORE\s+I([3579])\b/i', $fuente, $m)) {
+                return $matchSugerencia('Core i' . $m[1]);
+            }
+            if (preg_match('/\bI([3579])[\s-]\d{4,5}[A-Z]*\b/i', $fuente, $m)) {
+                return $matchSugerencia('Core i' . $m[1]);
+            }
+
+            // 4. Intel Core Series 1 / 2 sin "i" (ej: INTEL CORE 5 210H, CORE 7 150U, Core 7)
+            if (preg_match('/\b(?:INTEL\s+)?CORE\s+([3579])\b/i', $fuente, $m)) {
+                return $matchSugerencia('Core i' . $m[1]);
+            }
+
+            // 5. AMD Ryzen 3 / 5 / 7 / 9 (incluye Ryzen AI 5/7/9 y Ryzen AI Max+)
+            if (preg_match('/\bRYZEN(?:\s+AI)?\s+([3579])\b/i', $fuente, $m)) {
+                return $matchSugerencia('Ryzen ' . $m[1]);
+            }
+            if (preg_match('/\bRYZEN\s+AI\s+MAX\+?\b/i', $fuente)) {
+                return $matchSugerencia('Ryzen 9');
+            }
+
+            // 6. Otros procesadores de la lista principal
+            if (preg_match('/\bATHLON\b/i', $fuente)) {
+                return $matchSugerencia('AMD Athlon');
+            }
+            if (preg_match('/\bCELERON\b/i', $fuente)) {
+                return $matchSugerencia('Intel Celeron');
+            }
+            if (preg_match('/\bPENTIUM\b/i', $fuente)) {
+                return $matchSugerencia('Intel Pentium');
+            }
+            if (preg_match('/\bATOM\b/i', $fuente)) {
+                return $matchSugerencia('Intel ATOM');
+            }
+
+            // 7. Apple Silicon (si no está en sugerencias)
+            if (preg_match('/\b(APPLE\s+M[1234](?:\s+(?:PRO|MAX))?)\b/i', $fuente, $m)) {
+                return ucwords(strtolower(trim($m[1])));
             }
         }
 
-        if (preg_match('/\b(INTEL\s+CORE\s+(?:ULTRA\s+[579]\s+\d{3}[A-Z]*|i[3579]-\d{4,5}[A-Z]*))\b/i', $textoAnalisis, $m)) {
-            return ucwords(strtolower($m[1]));
-        }
-        if (preg_match('/\b(AMD\s+RYZEN\s+[3579]\s+\d{4}[A-Z]*)\b/i', $textoAnalisis, $m)) {
-            return ucwords(strtolower($m[1]));
-        }
-        if (preg_match('/\b(APPLE\s+M[1234](?:\s+(?:PRO|MAX))?)\b/i', $textoAnalisis, $m)) {
-            return ucwords(strtolower($m[1]));
-        }
-
-        return $proc !== '' ? $proc : 'Intel Core i5';
+        return '';
     }
 
     protected function resolveNucleos(string $coresActual, string $procesador, string $textoAnalisis): string

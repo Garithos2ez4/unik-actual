@@ -59,6 +59,10 @@ class LaptopSeguimientoController extends Controller
             ->orderBy('nombreProducto')
             ->get(['idProducto', 'codigoProducto', 'modelo', 'partNumber', 'nombreProducto']);
         $frecuenciasSugeridas = $this->service->obtenerSugerenciasFrecuencia();
+        $tamanosSugeridos = $this->service->obtenerSugerenciasTamano();
+        $ramsSugeridas = $this->service->obtenerSugerenciasRam();
+        $discosSugeridos = $this->service->obtenerSugerenciasDisco();
+        $videosSugeridos = $this->service->obtenerSugerenciasVideo();
 
         return view('laptops.seguimiento', [
             'user'                 => $user,
@@ -74,6 +78,10 @@ class LaptopSeguimientoController extends Controller
             'usuarios'             => $usuarios,
             'productosLaptop'      => $productosLaptop,
             'frecuenciasSugeridas' => $frecuenciasSugeridas,
+            'tamanosSugeridos'     => $tamanosSugeridos,
+            'ramsSugeridas'        => $ramsSugeridas,
+            'discosSugeridos'      => $discosSugeridos,
+            'videosSugeridos'      => $videosSugeridos,
         ]);
     }
 
@@ -136,6 +144,26 @@ class LaptopSeguimientoController extends Controller
             $frecuencia = $this->service->obtenerFrecuenciaProducto($idProducto);
         }
 
+        $tamano = !empty($data['tamano']) ? trim($data['tamano']) : null;
+        if (empty($tamano) && $idProducto) {
+            $tamano = $this->service->obtenerTamanoProducto($idProducto);
+        }
+
+        $ram = !empty($data['ram']) ? trim($data['ram']) : null;
+        if (empty($ram) && $idProducto) {
+            $ram = $this->service->obtenerEspecificacionProducto($idProducto, 5, ['Memoria RAM']);
+        }
+
+        $disco = !empty($data['disco']) ? trim($data['disco']) : null;
+        if (empty($disco) && $idProducto) {
+            $disco = $this->service->obtenerEspecificacionProducto($idProducto, 6, ['Almacenamiento']);
+        }
+
+        $video = !empty($data['video']) ? trim($data['video']) : null;
+        if (empty($video) && $idProducto) {
+            $video = $this->service->obtenerEspecificacionProducto($idProducto, 7, ['Graficos', 'Gráficos']);
+        }
+
         $idUser = null;
         if (!empty($data['responsable_texto'])) {
             $u = Usuario::whereRaw('UPPER(user) = ?', [strtoupper(trim($data['responsable_texto']))])->first();
@@ -154,12 +182,12 @@ class LaptopSeguimientoController extends Controller
             'responsable_texto' => $data['responsable_texto'] ?? null,
             'modelo'            => $data['modelo'],
             'serie'             => $data['serie'] ?? null,
-            'tamano'            => $data['tamano'] ?? null,
+            'tamano'            => $tamano,
             'frecuencia'        => $frecuencia,
             'procesador'        => $data['procesador'] ?? null,
-            'ram'               => $data['ram'] ?? null,
-            'disco'             => $data['disco'] ?? null,
-            'video'             => $data['video'] ?? null,
+            'ram'               => $ram,
+            'disco'             => $disco,
+            'video'             => $video,
             'part_number'       => $data['part_number'] ?? null,
             'stock_texto'       => $data['stock_texto'] ?? null,
             'stock_unik'        => $data['stock_unik'] ?? null,
@@ -275,6 +303,30 @@ class LaptopSeguimientoController extends Controller
                     $seg->frecuencia = $freqProd;
                 }
             }
+            if ($seg->idProducto && (empty($seg->tamano) || $seg->tamano === '-')) {
+                $tamProd = $this->service->obtenerTamanoProducto($seg->idProducto);
+                if ($tamProd) {
+                    $seg->tamano = $tamProd;
+                }
+            }
+            if ($seg->idProducto && (empty($seg->ram) || $seg->ram === '-')) {
+                $ramProd = $this->service->obtenerEspecificacionProducto($seg->idProducto, 5, ['Memoria RAM']);
+                if ($ramProd) {
+                    $seg->ram = $ramProd;
+                }
+            }
+            if ($seg->idProducto && (empty($seg->disco) || $seg->disco === '-')) {
+                $discoProd = $this->service->obtenerEspecificacionProducto($seg->idProducto, 6, ['Almacenamiento']);
+                if ($discoProd) {
+                    $seg->disco = $discoProd;
+                }
+            }
+            if ($seg->idProducto && (empty($seg->video) || $seg->video === '-')) {
+                $videoProd = $this->service->obtenerEspecificacionProducto($seg->idProducto, 7, ['Graficos', 'Gráficos']);
+                if ($videoProd) {
+                    $seg->video = $videoProd;
+                }
+            }
             $seg->save();
             if ($seg->idProducto) {
                 $this->service->sincronizarConInventarioProveedor($seg);
@@ -310,7 +362,11 @@ class LaptopSeguimientoController extends Controller
         return response()->json([
             'ok'               => true,
             'id'               => $seg->idLaptopSeguimiento,
+            'tamano'           => $seg->tamano,
             'frecuencia'       => $seg->frecuencia,
+            'ram'              => $seg->ram,
+            'disco'            => $seg->disco,
+            'video'            => $seg->video,
             'estado_fila'      => $seg->estado_fila,
             'fecha_revision'   => $seg->fecha_revision ? $seg->fecha_revision->format('Y-m-d') : '',
             'fecha_formateada' => $seg->fecha_revision ? $seg->fecha_revision->format('d/m/Y') : '-',
@@ -379,6 +435,12 @@ class LaptopSeguimientoController extends Controller
                         $seg->frecuencia = $freqProd;
                     }
                 }
+                if (empty($seg->tamano) || $seg->tamano === '-') {
+                    $tamProd = $this->service->obtenerTamanoProducto($idProd);
+                    if ($tamProd) {
+                        $seg->tamano = $tamProd;
+                    }
+                }
                 $seg->save();
                 $this->service->sincronizarConInventarioProveedor($seg);
                 $nuevosVinculados++;
@@ -386,10 +448,16 @@ class LaptopSeguimientoController extends Controller
         }
 
         $frecuenciasActualizadas = $this->service->sincronizarFrecuenciasDesdeProductos();
+        $tamanosActualizados = $this->service->sincronizarTamanosDesdeProductos();
+        $hwActualizados = $this->service->sincronizarSpecsHardwareDesdeProductos();
 
         $detalles = [];
         if ($nuevosVinculados > 0) $detalles[] = "{$nuevosVinculados} modelos vinculados al catálogo";
-        if ($frecuenciasActualizadas > 0) $detalles[] = "{$frecuenciasActualizadas} frecuencias (Hz) autocompletadas desde especificaciones";
+        if ($frecuenciasActualizadas > 0) $detalles[] = "{$frecuenciasActualizadas} frecuencias (Hz)";
+        if ($tamanosActualizados > 0) $detalles[] = "{$tamanosActualizados} tamaños (pulgadas)";
+        if ($hwActualizados['ram'] > 0) $detalles[] = "{$hwActualizados['ram']} RAM";
+        if ($hwActualizados['disco'] > 0) $detalles[] = "{$hwActualizados['disco']} Disco";
+        if ($hwActualizados['video'] > 0) $detalles[] = "{$hwActualizados['video']} Video";
         $msg = !empty($detalles) ? implode(' y ', $detalles) . '.' : 'Todos los modelos ya se encuentran al día con el catálogo.';
 
         return redirect()->route('laptops.seguimiento.index')->with([

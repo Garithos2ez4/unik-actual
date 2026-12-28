@@ -67,6 +67,18 @@ class AnalyticsController extends Controller
     }
 
 
+    private function applyOrdenesIgnoradasFilter($query, array $ordenesIgnoradas)
+    {
+        // Antes de la transición (2026-05-25) las ventas en tienda se guardaban en EgresoProducto con numeroOrden = NULL.
+        // Se incluyen los NULL excepto en enero 2025 y enero 2026, donde corresponden a salidas masivas de inventario.
+        $query->where(function ($qNull) {
+            $qNull->whereNull('EgresoProducto.numeroOrden')
+                ->whereRaw("DATE_FORMAT(EgresoProducto.fechaCompra, '%Y-%m') NOT IN ('2025-01', '2026-01')");
+        })->orWhereNotIn('EgresoProducto.numeroOrden', $ordenesIgnoradas);
+
+        return $query;
+    }
+
     private function resolveDateRange(Request $request)
     {
         Carbon::setLocale('es');
@@ -126,7 +138,9 @@ class AnalyticsController extends Controller
             ->selectRaw("DATE(EgresoProducto.fechaCompra) as fecha, 1 as cantidad, $precioPubExpr as monto")
             ->whereBetween('EgresoProducto.fechaCompra', [$fechaInicio, $fechaFin])
             ->where('EgresoProducto.fechaCompra', '<', $fechaTransicion)
-            ->whereNotIn('EgresoProducto.numeroOrden', $ordenesIgnoradas)
+            ->where(function ($q) use ($ordenesIgnoradas) {
+                $this->applyOrdenesIgnoradasFilter($q, $ordenesIgnoradas);
+            })
             ->where(function ($q) {
                 $this->applyInventarioFilter($q, false);
             });
@@ -168,7 +182,9 @@ class AnalyticsController extends Controller
             ->selectRaw('Publicacion.sku, Publicacion.titulo, 1 as cantidad')
             ->whereBetween('EgresoProducto.fechaCompra', [$fechaInicio, $fechaFin])
             ->where('EgresoProducto.fechaCompra', '<', $fechaTransicion)
-            ->whereNotIn('EgresoProducto.numeroOrden', $ordenesIgnoradas)
+            ->where(function ($q) use ($ordenesIgnoradas) {
+                $this->applyOrdenesIgnoradasFilter($q, $ordenesIgnoradas);
+            })
             ->where(function ($q) {
                 $this->applyInventarioFilter($q, false);
             });
@@ -205,7 +221,9 @@ class AnalyticsController extends Controller
             ->selectRaw("COALESCE(Plataforma.nombrePlataforma, 'VENTA DIRECTA') as plataforma, 1 as cantidad, $precioPubExpr as monto")
             ->whereBetween('EgresoProducto.fechaCompra', [$fechaInicio, $fechaFin])
             ->where('EgresoProducto.fechaCompra', '<', $fechaTransicion)
-            ->whereNotIn('EgresoProducto.numeroOrden', $ordenesIgnoradas)
+            ->where(function ($q) use ($ordenesIgnoradas) {
+                $this->applyOrdenesIgnoradasFilter($q, $ordenesIgnoradas);
+            })
             ->where(function ($q) {
                 $this->applyInventarioFilter($q, false);
             });
@@ -237,7 +255,9 @@ class AnalyticsController extends Controller
             ->selectRaw("Producto.idProducto, Producto.nombreProducto, Producto.modelo, 1 as cantidad, $precioPubExpr as monto")
             ->whereBetween('EgresoProducto.fechaCompra', [$fechaInicio, $fechaFin])
             ->where('EgresoProducto.fechaCompra', '<', $fechaTransicion)
-            ->whereNotIn('EgresoProducto.numeroOrden', $ordenesIgnoradas)
+            ->where(function ($q) use ($ordenesIgnoradas) {
+                $this->applyOrdenesIgnoradasFilter($q, $ordenesIgnoradas);
+            })
             ->where(function ($q) {
                 $this->applyInventarioFilter($q, false);
             });
@@ -274,7 +294,9 @@ class AnalyticsController extends Controller
             })
             ->whereBetween('EgresoProducto.fechaCompra', [$fechaInicio, $fechaFin])
             ->where('EgresoProducto.fechaCompra', '<', $fechaTransicion)
-            ->whereNotIn('EgresoProducto.numeroOrden', $ordenesIgnoradas)
+            ->where(function ($q) use ($ordenesIgnoradas) {
+                $this->applyOrdenesIgnoradasFilter($q, $ordenesIgnoradas);
+            })
             ->where(function ($q) {
                 $this->applyInventarioFilter($q, false);
             });
@@ -320,12 +342,15 @@ class AnalyticsController extends Controller
             ->join('Producto', 'DetalleComprobante.idProducto', '=', 'Producto.idProducto')
             ->leftJoin('Publicacion', 'EgresoProducto.idPublicacion', '=', 'Publicacion.idPublicacion')
             ->selectRaw("DATE_FORMAT(EgresoProducto.fechaCompra, '%Y-%m') as mes_raw, DATE_FORMAT(EgresoProducto.fechaCompra, '%M %Y') as mes_nombre, $precioPubExpr as monto")
-            ->whereNotIn('EgresoProducto.numeroOrden', $ordenesIgnoradas)
+            ->where(function ($q) use ($ordenesIgnoradas) {
+                $this->applyOrdenesIgnoradasFilter($q, $ordenesIgnoradas);
+            })
             ->where('EgresoProducto.fechaCompra', '<', $fechaTransicion);
 
         $topBestMonths = DB::query()
             ->fromSub($qVentas7->unionAll($qEgresos7), 'unioned')
             ->selectRaw('mes_raw, mes_nombre, SUM(monto) as total_monto')
+            ->whereNotIn('mes_raw', ['2025-01', '2026-01'])
             ->groupBy('mes_raw', 'mes_nombre')
             ->orderByDesc('total_monto')
             ->limit(5)
@@ -389,7 +414,9 @@ class AnalyticsController extends Controller
             ->where(function ($q) {
                 $this->applyInventarioFilter($q, false);
             })
-            ->whereNotIn('EgresoProducto.numeroOrden', $ordenesIgnoradas);
+            ->where(function ($q) use ($ordenesIgnoradas) {
+                $this->applyOrdenesIgnoradasFilter($q, $ordenesIgnoradas);
+            });
 
         $margenesProductos = DB::query()
             ->fromSub($qVentas8->unionAll($qEgresos8), 'unioned')

@@ -274,6 +274,251 @@ class LaptopSeguimientoService
     }
 
     /**
+     * Obtiene las sugerencias de tamaño de pantalla (Pulgadas, idCaracteristica=2) para laptops.
+     */
+    public function obtenerSugerenciasTamano(): array
+    {
+        try {
+            $sugerencias = Caracteristicas_Sugerencias::where('idCaracteristica', 2)
+                ->pluck('sugerencia')
+                ->map(fn ($s) => trim((string) $s))
+                ->filter(function ($s) {
+                    if ($s === '') return false;
+                    // Solo tamaños de laptop (<= 19 pulgadas)
+                    if (preg_match('/(\d+(?:\.\d+)?)/', $s, $m)) {
+                        return (float) $m[1] <= 19.0;
+                    }
+                    return true;
+                })
+                ->unique()
+                ->sort(function ($a, $b) {
+                    preg_match('/(\d+(?:\.\d+)?)/', $a, $ma);
+                    preg_match('/(\d+(?:\.\d+)?)/', $b, $mb);
+                    return ((float) ($ma[1] ?? 0)) <=> ((float) ($mb[1] ?? 0));
+                })
+                ->values()
+                ->toArray();
+
+            if (!empty($sugerencias)) {
+                return $sugerencias;
+            }
+        } catch (\Throwable $e) {
+            // Fallback en caso de error
+        }
+
+        return ["11.6'", "13.3'", "14'", "14.5'", "15.6'", "16'", "16.1'", "17'", "17.3'", "18'"];
+    }
+
+    /**
+     * Obtiene las pulgadas de pantalla configuradas para un producto desde Caracteristicas_Producto (idCaracteristica=2).
+     */
+    public function obtenerTamanoProducto(int $idProducto): ?string
+    {
+        try {
+            $caract = Caracteristicas_Producto::where('idProducto', $idProducto)
+                ->where(function ($q) {
+                    $q->where('idCaracteristica', 2)
+                      ->orWhereHas('Caracteristicas', function ($qc) {
+                          $qc->where('especificacion', 'Pulgadas');
+                      });
+                })
+                ->value('caracteristicaProducto');
+
+            if ($caract && trim($caract) !== '') {
+                return trim($caract);
+            }
+        } catch (\Throwable $e) {
+            // Ignorar
+        }
+
+        return null;
+    }
+
+    /**
+     * Completa automáticamente los tamaños (pulgadas) faltantes en laptop_seguimientos
+     * a partir de los productos vinculados en Caracteristicas_Producto.
+     */
+    public function sincronizarTamanosDesdeProductos(): int
+    {
+        $actualizados = 0;
+        $items = LaptopSeguimiento::whereNotNull('idProducto')
+            ->where(function ($q) {
+                $q->whereNull('tamano')
+                  ->orWhere('tamano', '')
+                  ->orWhere('tamano', '-');
+            })
+            ->get();
+
+        foreach ($items as $item) {
+            $tam = $this->obtenerTamanoProducto((int) $item->idProducto);
+            if ($tam) {
+                $item->tamano = $tam;
+                $item->save();
+                $actualizados++;
+            }
+        }
+
+        return $actualizados;
+    }
+
+    /**
+     * Obtiene una especificación genérica de un producto desde Caracteristicas_Producto.
+     */
+    public function obtenerEspecificacionProducto(int $idProducto, int $idCaracteristica, array $nombres = []): ?string
+    {
+        try {
+            $caract = Caracteristicas_Producto::where('idProducto', $idProducto)
+                ->where(function ($q) use ($idCaracteristica, $nombres) {
+                    $q->where('idCaracteristica', $idCaracteristica);
+                    if (!empty($nombres)) {
+                        $q->orWhereHas('Caracteristicas', function ($qc) use ($nombres) {
+                            $qc->whereIn('especificacion', $nombres);
+                        });
+                    }
+                })
+                ->value('caracteristicaProducto');
+
+            if ($caract && trim($caract) !== '') {
+                return trim($caract);
+            }
+        } catch (\Throwable $e) {
+            // Ignorar
+        }
+
+        return null;
+    }
+
+    public function obtenerSugerenciasRam(): array
+    {
+        try {
+            $sugs = Caracteristicas_Sugerencias::where('idCaracteristica', 5)
+                ->pluck('sugerencia')
+                ->map(fn ($s) => trim((string) $s))
+                ->filter()
+                ->unique()
+                ->sort(function ($a, $b) {
+                    preg_match('/(\d+)/', $a, $ma);
+                    preg_match('/(\d+)/', $b, $mb);
+                    return ((int) ($ma[1] ?? 0)) <=> ((int) ($mb[1] ?? 0));
+                })
+                ->values()
+                ->toArray();
+
+            if (!empty($sugs)) {
+                return $sugs;
+            }
+        } catch (\Throwable $e) {
+            // Fallback
+        }
+
+        return ['4 GB', '8 GB', '12 GB', '16 GB', '24 GB', '32 GB', '64 GB'];
+    }
+
+    public function obtenerSugerenciasDisco(): array
+    {
+        try {
+            $sugs = Caracteristicas_Sugerencias::where('idCaracteristica', 6)
+                ->pluck('sugerencia')
+                ->map(fn ($s) => trim((string) $s))
+                ->filter()
+                ->unique()
+                ->sort(function ($a, $b) {
+                    $toGb = function ($v) {
+                        preg_match('/(\d+(?:\.\d+)?)\s*(TB|GB)?/i', $v, $m);
+                        $n = (float) ($m[1] ?? 0);
+                        return (isset($m[2]) && strtoupper($m[2]) === 'TB') ? $n * 1024 : $n;
+                    };
+                    return $toGb($a) <=> $toGb($b);
+                })
+                ->values()
+                ->toArray();
+
+            if (!empty($sugs)) {
+                return $sugs;
+            }
+        } catch (\Throwable $e) {
+            // Fallback
+        }
+
+        return ['128GB', '256GB', '512GB', '1TB', '2TB', '4TB'];
+    }
+
+    public function obtenerSugerenciasVideo(): array
+    {
+        try {
+            $sugs = Caracteristicas_Sugerencias::where('idCaracteristica', 7)
+                ->pluck('sugerencia')
+                ->map(fn ($s) => trim((string) $s))
+                ->filter()
+                ->unique()
+                ->sort(fn ($a, $b) => strnatcasecmp($a, $b))
+                ->values()
+                ->toArray();
+
+            if (!empty($sugs)) {
+                return $sugs;
+            }
+        } catch (\Throwable $e) {
+            // Fallback
+        }
+
+        return ['Integrada INTEL', 'APU AMD', 'RTX 3050', 'RTX 4050', 'RTX 4060', 'RTX 4070', 'RTX 5060'];
+    }
+
+    /**
+     * Completa RAM, Disco y Video faltantes en laptop_seguimientos desde Caracteristicas_Producto.
+     *
+     * @return array{ram:int, disco:int, video:int}
+     */
+    public function sincronizarSpecsHardwareDesdeProductos(): array
+    {
+        $conteo = ['ram' => 0, 'disco' => 0, 'video' => 0];
+        $items = LaptopSeguimiento::whereNotNull('idProducto')
+            ->where(function ($q) {
+                $q->whereNull('ram')->orWhere('ram', '')->orWhere('ram', '-')
+                  ->orWhereNull('disco')->orWhere('disco', '')->orWhere('disco', '-')
+                  ->orWhereNull('video')->orWhere('video', '')->orWhere('video', '-');
+            })
+            ->get();
+
+        foreach ($items as $item) {
+            $cambio = false;
+            $idProd = (int) $item->idProducto;
+
+            if (empty($item->ram) || $item->ram === '-') {
+                $val = $this->obtenerEspecificacionProducto($idProd, 5, ['Memoria RAM']);
+                if ($val) {
+                    $item->ram = $val;
+                    $conteo['ram']++;
+                    $cambio = true;
+                }
+            }
+            if (empty($item->disco) || $item->disco === '-') {
+                $val = $this->obtenerEspecificacionProducto($idProd, 6, ['Almacenamiento']);
+                if ($val) {
+                    $item->disco = $val;
+                    $conteo['disco']++;
+                    $cambio = true;
+                }
+            }
+            if (empty($item->video) || $item->video === '-') {
+                $val = $this->obtenerEspecificacionProducto($idProd, 7, ['Graficos', 'Gráficos']);
+                if ($val) {
+                    $item->video = $val;
+                    $conteo['video']++;
+                    $cambio = true;
+                }
+            }
+
+            if ($cambio) {
+                $item->save();
+            }
+        }
+
+        return $conteo;
+    }
+
+    /**
      * Sincroniza los datos de proveedores de un LaptopSeguimiento con `Inventario_Proveedor`
      * e `inventario_proveedor_skus` cuando tiene `idProducto` vinculado.
      */

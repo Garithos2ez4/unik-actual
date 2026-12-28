@@ -315,11 +315,29 @@
                             onchange="guardarCeldaInline({{ $item->idLaptopSeguimiento }}, 'serie', this.value, this)">
                     </td>
 
-                    <!-- D: Tamaño -->
-                    <td class="celda-estado text-center">
-                        <input type="text" class="input-inline text-center"
-                            value="{{ $item->tamano }}"
-                            onchange="guardarCeldaInline({{ $item->idLaptopSeguimiento }}, 'tamano', this.value, this)">
+                    <!-- D: Tamaño (Pulgadas) -->
+                    <td class="celda-estado text-center" style="min-width: 62px;">
+                        @php
+                            $tamNorm = preg_replace('/[\'"\s]/', '', (string)$item->tamano);
+                            $tamEncontrado = false;
+                        @endphp
+                        <select class="input-inline text-center sel-tamano"
+                                style="cursor: pointer;"
+                                title="Tamaño de pantalla (Pulgadas)"
+                                onchange="guardarCeldaInline({{ $item->idLaptopSeguimiento }}, 'tamano', this.value, this)">
+                            <option value="">-</option>
+                            @foreach($tamanosSugeridos as $sugTam)
+                                @php
+                                    $sugTamNorm = preg_replace('/[\'"\s]/', '', (string)$sugTam);
+                                    $esSelTam = ($tamNorm !== '' && $tamNorm === $sugTamNorm);
+                                    if ($esSelTam) $tamEncontrado = true;
+                                @endphp
+                                <option value="{{ $sugTam }}" @selected($esSelTam)>{{ $sugTam }}</option>
+                            @endforeach
+                            @if(!empty($item->tamano) && !$tamEncontrado)
+                                <option value="{{ $item->tamano }}" selected>{{ $item->tamano }}</option>
+                            @endif
+                        </select>
                     </td>
 
                     <!-- E: Frecuencia (Hz) -->
@@ -355,24 +373,78 @@
                     </td>
 
                     <!-- G: RAM -->
-                    <td class="celda-estado text-center">
-                        <input type="text" class="input-inline text-center"
-                            value="{{ $item->ram }}"
-                            onchange="guardarCeldaInline({{ $item->idLaptopSeguimiento }}, 'ram', this.value, this)">
+                    <td class="celda-estado text-center" style="min-width: 68px;">
+                        @php
+                            $ramNorm = strtoupper(str_replace(' ', '', (string)$item->ram));
+                            $ramEncontrado = false;
+                        @endphp
+                        <select class="input-inline text-center sel-ram"
+                                style="cursor: pointer;"
+                                title="Memoria RAM"
+                                onchange="guardarCeldaInline({{ $item->idLaptopSeguimiento }}, 'ram', this.value, this)">
+                            <option value="">-</option>
+                            @foreach($ramsSugeridas as $sugRam)
+                                @php
+                                    $sugRamNorm = strtoupper(str_replace(' ', '', (string)$sugRam));
+                                    $esSelRam = ($ramNorm !== '' && $ramNorm === $sugRamNorm);
+                                    if ($esSelRam) $ramEncontrado = true;
+                                @endphp
+                                <option value="{{ $sugRam }}" @selected($esSelRam)>{{ $sugRam }}</option>
+                            @endforeach
+                            @if(!empty($item->ram) && !$ramEncontrado)
+                                <option value="{{ $item->ram }}" selected>{{ $item->ram }}</option>
+                            @endif
+                        </select>
                     </td>
 
                     <!-- H: Disco -->
-                    <td class="celda-estado text-center">
-                        <input type="text" class="input-inline text-center"
-                            value="{{ $item->disco }}"
-                            onchange="guardarCeldaInline({{ $item->idLaptopSeguimiento }}, 'disco', this.value, this)">
+                    <td class="celda-estado text-center" style="min-width: 70px;">
+                        @php
+                            $discoNorm = strtoupper(str_replace(' ', '', (string)$item->disco));
+                            $discoEncontrado = false;
+                        @endphp
+                        <select class="input-inline text-center sel-disco"
+                                style="cursor: pointer;"
+                                title="Almacenamiento"
+                                onchange="guardarCeldaInline({{ $item->idLaptopSeguimiento }}, 'disco', this.value, this)">
+                            <option value="">-</option>
+                            @foreach($discosSugeridos as $sugDisco)
+                                @php
+                                    $sugDiscoNorm = strtoupper(str_replace(' ', '', (string)$sugDisco));
+                                    $esSelDisco = ($discoNorm !== '' && $discoNorm === $sugDiscoNorm);
+                                    if ($esSelDisco) $discoEncontrado = true;
+                                @endphp
+                                <option value="{{ $sugDisco }}" @selected($esSelDisco)>{{ $sugDisco }}</option>
+                            @endforeach
+                            @if(!empty($item->disco) && !$discoEncontrado)
+                                <option value="{{ $item->disco }}" selected>{{ $item->disco }}</option>
+                            @endif
+                        </select>
                     </td>
 
                     <!-- I: Video -->
-                    <td class="celda-estado">
-                        <input type="text" class="input-inline"
-                            value="{{ $item->video }}"
-                            onchange="guardarCeldaInline({{ $item->idLaptopSeguimiento }}, 'video', this.value, this)">
+                    <td class="celda-estado" style="min-width: 105px;">
+                        @php
+                            $videoNorm = strtoupper(preg_replace('/\s+/', '', (string)$item->video));
+                            $videoEncontrado = false;
+                        @endphp
+                        <select class="input-inline sel-video"
+                                style="cursor: pointer;"
+                                title="Gráficos / Video"
+                                onchange="guardarCeldaInline({{ $item->idLaptopSeguimiento }}, 'video', this.value, this)">
+                            <option value="">-</option>
+                            @foreach($videosSugeridos as $sugVideo)
+                                @php
+                                    $sugVideoNorm = strtoupper(preg_replace('/\s+/', '', (string)$sugVideo));
+                                    $esSelVideo = ($videoNorm !== '' && $videoNorm === $sugVideoNorm);
+                                    if ($esSelVideo) $videoEncontrado = true;
+                                @endphp
+                                <option value="{{ $sugVideo }}" @selected($esSelVideo)>{{ $sugVideo }}</option>
+                            @endforeach
+                            @if(!empty($item->video) && !$videoEncontrado)
+                                <option value="{{ $item->video }}" selected>{{ $item->video }}</option>
+                            @endif
+                        </select>
                     </td>
 
                     <!-- J: Part Number -->
@@ -512,7 +584,12 @@
                     </div>
                     <div class="col-md-2">
                         <label class="form-label small fw-bold">Tamaño</label>
-                        <input type="text" name="tamano" class="form-control form-control-sm" placeholder='15.6"'>
+                        <select name="tamano" class="form-select form-select-sm">
+                            <option value="">-- Pulg. --</option>
+                            @foreach($tamanosSugeridos as $sugTam)
+                                <option value="{{ $sugTam }}">{{ $sugTam }}</option>
+                            @endforeach
+                        </select>
                     </div>
                     <div class="col-md-2">
                         <label class="form-label small fw-bold">Frecuencia (Hz)</label>
@@ -530,15 +607,30 @@
 
                     <div class="col-md-2">
                         <label class="form-label small fw-bold">RAM</label>
-                        <input type="text" name="ram" class="form-control form-control-sm" placeholder="16GB">
+                        <select name="ram" class="form-select form-select-sm">
+                            <option value="">-- RAM --</option>
+                            @foreach($ramsSugeridas as $sugRam)
+                                <option value="{{ $sugRam }}">{{ $sugRam }}</option>
+                            @endforeach
+                        </select>
                     </div>
                     <div class="col-md-2">
                         <label class="form-label small fw-bold">Disco</label>
-                        <input type="text" name="disco" class="form-control form-control-sm" placeholder="512GB / 1TB">
+                        <select name="disco" class="form-select form-select-sm">
+                            <option value="">-- Disco --</option>
+                            @foreach($discosSugeridos as $sugDisco)
+                                <option value="{{ $sugDisco }}">{{ $sugDisco }}</option>
+                            @endforeach
+                        </select>
                     </div>
                     <div class="col-md-3">
                         <label class="form-label small fw-bold">Video (GPU)</label>
-                        <input type="text" name="video" class="form-control form-control-sm" placeholder="8GB 5050">
+                        <select name="video" class="form-select form-select-sm">
+                            <option value="">-- Video --</option>
+                            @foreach($videosSugeridos as $sugVideo)
+                                <option value="{{ $sugVideo }}">{{ $sugVideo }}</option>
+                            @endforeach
+                        </select>
                     </div>
                     <div class="col-md-2">
                         <label class="form-label small fw-bold">Responsable</label>
