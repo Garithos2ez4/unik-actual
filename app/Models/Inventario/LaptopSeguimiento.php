@@ -92,6 +92,51 @@ class LaptopSeguimiento extends Model
     }
 
     /**
+     * Devuelve los precios por proveedor ['ALC' => '$1,389', 'ASIA' => '$1,189', 'CUAD' => 'S/.4,150', 'DM' => '$1,100']
+     * leyendo primero de `proveedores_data[id]['precio']` y con respaldo automático desde `observacion`.
+     */
+    public function getPreciosProveedoresAttribute(): array
+    {
+        $mapa = [
+            40 => 'CUAD',
+            59 => 'DM',
+            48 => 'ALC',
+            22 => 'ASIA',
+        ];
+
+        $precios = [];
+        $provs = $this->proveedores_data ?? [];
+        foreach ($mapa as $idProv => $sigla) {
+            $celda = $provs[$idProv] ?? $provs[(string) $idProv] ?? null;
+            $valPrecio = trim((string) ($celda['precio'] ?? ''));
+            if ($valPrecio !== '') {
+                $precios[$sigla] = $valPrecio;
+            }
+        }
+
+        // Respaldo automático desde `observacion` para filas ya importadas antes
+        $obs = (string) ($this->observacion ?? '');
+        if ($obs !== '') {
+            if (!isset($precios['ALC']) && preg_match('/\[ALC\s+\$([\d,]+(?:\.\d{1,2})?)/i', $obs, $m)) {
+                $num = (float) str_replace(',', '', $m[1]);
+                $precios['ALC'] = '$' . number_format($num, $num == floor($num) ? 0 : 2, '.', ',');
+            }
+            if (!isset($precios['ASIA']) && preg_match('/\[ASIA\s+\$([\d,]+(?:\.\d{1,2})?)/i', $obs, $m)) {
+                $num = (float) str_replace(',', '', $m[1]);
+                $precios['ASIA'] = '$' . number_format($num, $num == floor($num) ? 0 : 2, '.', ',');
+            }
+            if (!isset($precios['CUAD']) && preg_match('/\[CUAD\s*\|\s*(S\/\.?\s*[\d,]+(?:\.\d{1,2})?|\$\s*[\d,]+(?:\.\d{1,2})?)/i', $obs, $m)) {
+                $precios['CUAD'] = trim($m[1]);
+            }
+            if (!isset($precios['DM']) && preg_match('/\[DM\s*\|\s*(S\/\.?\s*[\d,]+(?:\.\d{1,2})?|\$\s*[\d,]+(?:\.\d{1,2})?)/i', $obs, $m)) {
+                $precios['DM'] = trim($m[1]);
+            }
+        }
+
+        return $precios;
+    }
+
+    /**
      * Estado efectivo de la fila (calculado o manual).
      */
     public function getEstadoEfectivoAttribute(): string

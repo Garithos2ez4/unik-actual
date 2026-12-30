@@ -71,10 +71,13 @@ class AnalyticsController extends Controller
     {
         // Antes de la transición (2026-05-25) las ventas en tienda se guardaban en EgresoProducto con numeroOrden = NULL.
         // Se incluyen los NULL excepto en enero 2025 y enero 2026, donde corresponden a salidas masivas de inventario.
-        $query->where(function ($qNull) {
-            $qNull->whereNull('EgresoProducto.numeroOrden')
-                ->whereRaw("DATE_FORMAT(EgresoProducto.fechaCompra, '%Y-%m') NOT IN ('2025-01', '2026-01')");
-        })->orWhereNotIn('EgresoProducto.numeroOrden', $ordenesIgnoradas);
+        // También se excluye el lote masivo de Excel del 29/05/2025 (idUser=2, idEgreso 12646..13620) que inflaba mayo 2025.
+        $query->where(function ($qCond) use ($ordenesIgnoradas) {
+            $qCond->where(function ($qNull) {
+                $qNull->whereNull('EgresoProducto.numeroOrden')
+                    ->whereRaw("DATE_FORMAT(EgresoProducto.fechaCompra, '%Y-%m') NOT IN ('2025-01', '2026-01')");
+            })->orWhereNotIn('EgresoProducto.numeroOrden', $ordenesIgnoradas);
+        })->whereRaw("NOT (EgresoProducto.idUser = 2 AND DATE(EgresoProducto.fechaCompra) = '2025-05-29' AND EgresoProducto.idEgreso BETWEEN 12646 AND 13620)");
 
         return $query;
     }

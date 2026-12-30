@@ -42,9 +42,33 @@
                 </button>
             </form>
 
-            <button type="button" class="btn btn-sm btn-outline-success fw-semibold" data-bs-toggle="modal" data-bs-target="#modalImportarExcel">
-                <i class="bi bi-file-earmark-arrow-up me-1"></i> Importar Libro11.xlsx
-            </button>
+            <div class="btn-group">
+                <button type="button" class="btn btn-sm btn-outline-success fw-semibold dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="bi bi-file-earmark-arrow-up me-1"></i> Importar Lista
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                    <li>
+                        <button type="button" class="dropdown-item small fw-semibold" data-bs-toggle="modal" data-bs-target="#modalImportarAlcosto">
+                            <i class="bi bi-file-earmark-spreadsheet text-success me-2"></i> Alcosto.pe (.xlsx / .xls)
+                        </button>
+                    </li>
+                    <li>
+                        <button type="button" class="dropdown-item small fw-semibold" data-bs-toggle="modal" data-bs-target="#modalImportarAsia">
+                            <i class="bi bi-file-earmark-pdf text-danger me-2"></i> ASIA Best Laptop (.pdf)
+                        </button>
+                    </li>
+                    <li>
+                        <button type="button" class="dropdown-item small fw-semibold" data-bs-toggle="modal" data-bs-target="#modalImportarCuad">
+                            <i class="bi bi-file-earmark-spreadsheet text-primary me-2"></i> CUADRADO Electronics (.xlsx)
+                        </button>
+                    </li>
+                    <li>
+                        <button type="button" class="dropdown-item small fw-semibold" data-bs-toggle="modal" data-bs-target="#modalImportarDm">
+                            <i class="bi bi-file-earmark-pdf text-warning me-2"></i> DM Cómputo (.pdf)
+                        </button>
+                    </li>
+                </ul>
+            </div>
 
             <a href="{{ route('laptops.seguimiento.exportar', request()->query()) }}" class="btn btn-sm btn-success fw-semibold">
                 <i class="bi bi-file-earmark-excel me-1"></i> Exportar Excel
@@ -220,7 +244,7 @@
                     <th style="width: 72px;" title="{{ $pCfg['nombre'] }} (idProveedor={{ $idProv }})">{{ $pCfg['codigo'] }}</th>
                     @endforeach
                     <th style="width: 50px;">unik</th>
-                    <th style="min-width: 155px;">CUENTA ML</th>
+                    <th style="min-width: 150px;">PRECIOS</th>
                     <th style="width: 95px;">ESTADO</th>
                 </tr>
             </thead>
@@ -237,7 +261,7 @@
                     <td class="text-center">{{ $pCfg['codigo'] }}</td>
                     @endforeach
                     <td class="text-center">unik</td>
-                    <td class="text-center">CUENTA ML</td>
+                    <td class="text-center">PRECIOS</td>
                     <td class="text-center">ESTADO</td>
                 </tr>
 
@@ -501,21 +525,28 @@
                             onchange="guardarCeldaInline({{ $item->idLaptopSeguimiento }}, 'stock_unik', this.value, this)">
                     </td>
 
-                    <!-- R: Cuentas ML (UNIK=3, GAMING=4, UP=5) -->
-                    <td class="text-center">
+                    <!-- R: Precios por Proveedor -->
+                    <td class="text-center" title="{{ $item->observacion ?? '' }}">
+                        @php
+                            $preciosProv = $item->precios_proveedores;
+                            $badgeEstilos = [
+                                'ALC'  => 'bg-success-subtle text-success border border-success-subtle',
+                                'ASIA' => 'bg-dark text-white',
+                                'CUAD' => 'bg-primary-subtle text-primary border border-primary-subtle',
+                                'DM'   => 'bg-warning-subtle text-dark border border-warning-subtle',
+                            ];
+                        @endphp
+                        @if(!empty($preciosProv))
                         <div class="d-flex flex-wrap justify-content-center gap-1">
-                            @foreach($cuentasMlCfg as $idCta => $cCfg)
-                            @php
-                            $activa = in_array((int)$idCta, $ctasIds, true);
-                            @endphp
-                            <span id="pill-cta-{{ $item->idLaptopSeguimiento }}-{{ $idCta }}"
-                                class="badge bg-{{ $cCfg['color'] }} cuenta-pill {{ $activa ? '' : 'inactiva' }}"
-                                title="{{ $cCfg['nombre'] }} (Clic para activar/desactivar)"
-                                onclick="toggleCuentaMl({{ $item->idLaptopSeguimiento }}, {{ $idCta }}, this)">
-                                {{ $cCfg['sigla'] }}
+                            @foreach($preciosProv as $siglaP => $precioP)
+                            <span class="badge {{ $badgeEstilos[$siglaP] ?? 'bg-secondary' }}" style="font-size: 0.68rem;">
+                                {{ $siglaP }}: {{ $precioP }}
                             </span>
                             @endforeach
                         </div>
+                        @else
+                        <span class="text-muted small">-</span>
+                        @endif
                     </td>
 
                     <!-- Selector de Estado de Fila + Eliminar -->
@@ -550,164 +581,12 @@
     </div>
 </div>
 
-<!-- Modal: Agregar Nueva Laptop al Seguimiento -->
-<div class="modal fade" id="modalNuevaLaptop" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <form action="{{ route('laptops.seguimiento.store') }}" method="POST" class="modal-content">
-            @csrf
-            <div class="modal-header bg-primary text-white py-2">
-                <h6 class="modal-title fw-bold"><i class="bi bi-laptop me-1"></i> Agregar Modelo al Tablero de Seguimiento</h6>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <div class="row g-2">
-                    <div class="col-md-3">
-                        <label class="form-label small fw-bold">Marca *</label>
-                        <select name="marca_nombre" class="form-select form-select-sm" required>
-                            @foreach(array_keys($marcasCfg) as $mName)
-                            <option value="{{ $mName }}">{{ $mName }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="col-md-5">
-                        <label class="form-label small fw-bold">Modelo *</label>
-                        <input type="text" name="modelo" class="form-control form-control-sm" required placeholder="Ej: ANV15-52-778V NITRO V 15">
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label small fw-bold">Part Number (P/N)</label>
-                        <input type="text" name="part_number" class="form-control form-control-sm font-monospace" placeholder="Ej: NH.U1PAA.003">
-                    </div>
+@include('laptops.partials.modal_nueva_laptop')
 
-                    <div class="col-md-3">
-                        <label class="form-label small fw-bold">Serie / Línea</label>
-                        <input type="text" name="serie" class="form-control form-control-sm" placeholder="Ej: NITRO, ROG STRIX">
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label small fw-bold">Tamaño</label>
-                        <select name="tamano" class="form-select form-select-sm">
-                            <option value="">-- Pulg. --</option>
-                            @foreach($tamanosSugeridos as $sugTam)
-                                <option value="{{ $sugTam }}">{{ $sugTam }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label small fw-bold">Frecuencia (Hz)</label>
-                        <select name="frecuencia" class="form-select form-select-sm">
-                            <option value="">-- Hz --</option>
-                            @foreach($frecuenciasSugeridas as $sug)
-                                <option value="{{ $sug }}">{{ $sug }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="col-md-5">
-                        <label class="form-label small fw-bold">Procesador</label>
-                        <input type="text" name="procesador" class="form-control form-control-sm" placeholder="Ej: i7 13620H / RYZEN 7 260HS">
-                    </div>
-
-                    <div class="col-md-2">
-                        <label class="form-label small fw-bold">RAM</label>
-                        <select name="ram" class="form-select form-select-sm">
-                            <option value="">-- RAM --</option>
-                            @foreach($ramsSugeridas as $sugRam)
-                                <option value="{{ $sugRam }}">{{ $sugRam }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label small fw-bold">Disco</label>
-                        <select name="disco" class="form-select form-select-sm">
-                            <option value="">-- Disco --</option>
-                            @foreach($discosSugeridos as $sugDisco)
-                                <option value="{{ $sugDisco }}">{{ $sugDisco }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small fw-bold">Video (GPU)</label>
-                        <select name="video" class="form-select form-select-sm">
-                            <option value="">-- Video --</option>
-                            @foreach($videosSugeridos as $sugVideo)
-                                <option value="{{ $sugVideo }}">{{ $sugVideo }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label small fw-bold">Responsable</label>
-                        <input type="text" name="responsable_texto" class="form-control form-control-sm" placeholder="ANGIE / FER">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small fw-bold">Estado Inicial</label>
-                        <select name="estado_fila" class="form-select form-select-sm">
-                            @foreach($estadosCfg as $eKey => $eData)
-                            <option value="{{ $eKey }}">{{ $eData['label'] }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-
-                    <hr class="my-2">
-                    <div class="col-12">
-                        <label class="form-label small fw-bold text-primary mb-1">Proveedores (`x` = stock, `PROV` = sin stock confirmado, `W06335` = código)</label>
-                        <div class="row g-2">
-                            @foreach($proveedoresCfg as $idProv => $pCfg)
-                            <div class="col-3">
-                                <div class="input-group input-group-sm">
-                                    <span class="input-group-text fw-bold">{{ $pCfg['codigo'] }}</span>
-                                    <input type="text" name="prov_{{ $idProv }}" class="form-control" placeholder="x / PROV / W...">
-                                </div>
-                            </div>
-                            @endforeach
-                        </div>
-                    </div>
-
-                    <div class="col-12 mt-2">
-                        <label class="form-label small fw-bold text-primary mb-1">Cuentas Mercado Libre Publicadas</label>
-                        <div class="d-flex gap-3">
-                            @foreach($cuentasMlCfg as $idCta => $cCfg)
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" name="cuentas_ml[]" value="{{ $idCta }}" id="chkCtaNew{{ $idCta }}">
-                                <label class="form-check-label small fw-bold" for="chkCtaNew{{ $idCta }}">
-                                    {{ $cCfg['sigla'] }} ({{ $cCfg['nombre'] }})
-                                </label>
-                            </div>
-                            @endforeach
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="modal-footer py-2">
-                <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                <button type="submit" class="btn btn-sm btn-primary fw-bold">Guardar Modelo</button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<!-- Modal: Importar desde Libro11.xlsx -->
-<div class="modal fade" id="modalImportarExcel" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
-        <form action="{{ route('laptops.seguimiento.importar') }}" method="POST" enctype="multipart/form-data" class="modal-content">
-            @csrf
-            <div class="modal-header bg-success text-white py-2">
-                <h6 class="modal-title fw-bold"><i class="bi bi-file-earmark-spreadsheet me-1"></i> Importar Tablero Excel (Libro11.xlsx)</h6>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <p class="small text-muted mb-2">
-                    Puedes subir un archivo <code>.xlsx</code> actualizado o dejar el campo vacío para recargar directamente desde <code>storage/Libro11.xlsx</code>.
-                </p>
-                <div class="mb-2">
-                    <label class="form-label small fw-bold">Archivo Excel (opcional)</label>
-                    <input type="file" name="archivo_excel" accept=".xlsx,.xls" class="form-control form-control-sm">
-                </div>
-            </div>
-            <div class="modal-footer py-2">
-                <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                <button type="submit" class="btn btn-sm btn-success fw-bold">Importar y Sincronizar</button>
-            </div>
-        </form>
-    </div>
-</div>
+@include('laptops.partials.modal_importar_alcosto')
+@include('laptops.partials.modal_importar_asia')
+@include('laptops.partials.modal_importar_cuad')
+@include('laptops.partials.modal_importar_dm')
 
 <!-- Datalist de Sugerencias de Frecuencia (Hz) desde Caracteristicas_Sugerencias -->
 <datalist id="lista-frecuencias">

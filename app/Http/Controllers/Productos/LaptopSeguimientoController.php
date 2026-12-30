@@ -419,6 +419,160 @@ class LaptopSeguimientoController extends Controller
         ]);
     }
 
+    public function importarAlcosto(Request $request)
+    {
+        $user = $this->headerService->getModelUser();
+        $options = [
+            'ignorar_refurbished'       => $request->boolean('ignorar_refurbished', true),
+            'ignorar_solo_arequipa'     => $request->boolean('ignorar_solo_arequipa', true),
+            'marcar_agotados_faltantes' => $request->boolean('marcar_agotados_faltantes', true),
+            'idUser'                    => $user->idUser ?? null,
+            'responsable_texto'         => $user->user ?? null,
+        ];
+
+        try {
+            if ($request->filled('alcosto_rows_json')) {
+                $rows = json_decode((string) $request->input('alcosto_rows_json'), true);
+                if (!is_array($rows) || empty($rows)) {
+                    return redirect()->route('laptops.seguimiento.index')->with([
+                        'title'   => 'Archivo vacío',
+                        'message' => 'No se pudieron leer filas válidas del archivo Excel de Alcosto.',
+                        'icon'    => 'warning',
+                        'button'  => 'btn btn-warning',
+                    ]);
+                }
+                $res = $this->service->importarListaAlcostoDesdeFilas($rows, $options);
+            } else {
+                $request->validate([
+                    'archivo_excel' => 'required|file|mimes:xlsx,xls',
+                ]);
+                $filePath = $request->file('archivo_excel')->getRealPath();
+                $res = $this->service->importarListaAlcosto($filePath, $options);
+            }
+
+            return redirect()->route('laptops.seguimiento.index')->with([
+                'alcosto_import_report' => $res,
+            ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            return redirect()->route('laptops.seguimiento.index')->with([
+                'title'   => 'Error al importar Alcosto',
+                'message' => $e->getMessage(),
+                'icon'    => 'error',
+                'button'  => 'btn btn-danger',
+            ]);
+        }
+    }
+
+    public function importarAsia(Request $request)
+    {
+        $user = $this->headerService->getModelUser();
+        $options = [
+            'marcar_agotados_faltantes' => $request->boolean('marcar_agotados_faltantes', true),
+            'idUser'                    => $user->idUser ?? null,
+            'responsable_texto'         => $user->user ?? null,
+        ];
+
+        try {
+            $paginas = json_decode((string) $request->input('asia_pages_json', ''), true);
+            if (!is_array($paginas) || empty($paginas)) {
+                return redirect()->route('laptops.seguimiento.index')->with([
+                    'title'   => 'PDF sin texto',
+                    'message' => 'No se pudo extraer texto válido del PDF de ASIA.',
+                    'icon'    => 'warning',
+                    'button'  => 'btn btn-warning',
+                ]);
+            }
+
+            $res = $this->service->importarListaAsiaDesdeTexto($paginas, $options);
+
+            return redirect()->route('laptops.seguimiento.index')->with([
+                'alcosto_import_report' => $res,
+            ]);
+        } catch (\Throwable $e) {
+            return redirect()->route('laptops.seguimiento.index')->with([
+                'title'   => 'Error al importar PDF ASIA',
+                'message' => $e->getMessage(),
+                'icon'    => 'error',
+                'button'  => 'btn btn-danger',
+            ]);
+        }
+    }
+
+    public function importarCuad(Request $request)
+    {
+        $user = $this->headerService->getModelUser();
+        $options = [
+            'solo_ingles'               => $request->boolean('solo_ingles', true),
+            'marcar_agotados_faltantes' => $request->boolean('marcar_agotados_faltantes', true),
+            'idUser'                    => $user->idUser ?? null,
+            'responsable_texto'         => $user->user ?? null,
+        ];
+
+        try {
+            $rows = json_decode((string) $request->input('cuad_rows_json', ''), true);
+            if (!is_array($rows) || empty($rows)) {
+                return redirect()->route('laptops.seguimiento.index')->with([
+                    'title'   => 'Archivo vacío',
+                    'message' => 'No se pudieron leer filas válidas del Excel de CUADRADO.',
+                    'icon'    => 'warning',
+                    'button'  => 'btn btn-warning',
+                ]);
+            }
+
+            $res = $this->service->importarListaCuadDesdeFilas($rows, $options);
+
+            return redirect()->route('laptops.seguimiento.index')->with([
+                'alcosto_import_report' => $res,
+            ]);
+        } catch (\Throwable $e) {
+            return redirect()->route('laptops.seguimiento.index')->with([
+                'title'   => 'Error al importar CUADRADO',
+                'message' => $e->getMessage(),
+                'icon'    => 'error',
+                'button'  => 'btn btn-danger',
+            ]);
+        }
+    }
+
+    public function importarDm(Request $request)
+    {
+        $user = $this->headerService->getModelUser();
+        $options = [
+            'solo_ingles'               => $request->boolean('solo_ingles', true),
+            'ignorar_provincia'         => $request->boolean('ignorar_provincia', true),
+            'marcar_agotados_faltantes' => $request->boolean('marcar_agotados_faltantes', true),
+            'idUser'                    => $user->idUser ?? null,
+            'responsable_texto'         => $user->user ?? null,
+        ];
+
+        try {
+            $paginas = json_decode((string) $request->input('dm_pages_json', ''), true);
+            if (!is_array($paginas) || empty($paginas)) {
+                return redirect()->route('laptops.seguimiento.index')->with([
+                    'title'   => 'PDF sin texto',
+                    'message' => 'No se pudo extraer texto válido del PDF de DM Cómputo.',
+                    'icon'    => 'warning',
+                    'button'  => 'btn btn-warning',
+                ]);
+            }
+
+            $res = $this->service->importarListaDmDesdeTexto($paginas, $options);
+
+            return redirect()->route('laptops.seguimiento.index')->with([
+                'alcosto_import_report' => $res,
+            ]);
+        } catch (\Throwable $e) {
+            return redirect()->route('laptops.seguimiento.index')->with([
+                'title'   => 'Error al importar PDF DM',
+                'message' => $e->getMessage(),
+                'icon'    => 'error',
+                'button'  => 'btn btn-danger',
+            ]);
+        }
+    }
+
     public function vincularAutomatico()
     {
         $sinVincular = LaptopSeguimiento::whereNull('idProducto')->get();

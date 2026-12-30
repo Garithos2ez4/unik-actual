@@ -294,6 +294,10 @@ Route::middleware(['validate.session'])->group(function () {
         Route::post('/{id}/inline', [\App\Http\Controllers\Productos\LaptopSeguimientoController::class, 'updateInline'])->name('inline');
         Route::delete('/{id}', [\App\Http\Controllers\Productos\LaptopSeguimientoController::class, 'destroy'])->name('destroy');
         Route::post('/importar-excel', [\App\Http\Controllers\Productos\LaptopSeguimientoController::class, 'importarExcel'])->name('importar');
+        Route::post('/importar-alcosto', [\App\Http\Controllers\Productos\LaptopSeguimientoController::class, 'importarAlcosto'])->name('importar-alcosto');
+        Route::post('/importar-asia', [\App\Http\Controllers\Productos\LaptopSeguimientoController::class, 'importarAsia'])->name('importar-asia');
+        Route::post('/importar-cuad', [\App\Http\Controllers\Productos\LaptopSeguimientoController::class, 'importarCuad'])->name('importar-cuad');
+        Route::post('/importar-dm', [\App\Http\Controllers\Productos\LaptopSeguimientoController::class, 'importarDm'])->name('importar-dm');
         Route::post('/vincular-automatico', [\App\Http\Controllers\Productos\LaptopSeguimientoController::class, 'vincularAutomatico'])->name('vincular');
         Route::post('/sync-frecuencias', [\App\Http\Controllers\Productos\LaptopSeguimientoController::class, 'syncFrecuencias'])->name('sync-frecuencias');
         Route::get('/exportar-excel', [\App\Http\Controllers\Productos\LaptopSeguimientoController::class, 'exportarExcel'])->name('exportar');
